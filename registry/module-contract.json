@@ -1,0 +1,8 @@
+{
+  "version":1,
+  "environment":"TEST",
+  "requiredCapabilities":["offline","backup","calculate"],
+  "native":{"entry":"index.html","logic":"calculator.mjs","descriptor":"module.mjs","storageSchema":1,"backupSchema":1,"adapter":"native"},
+  "legacy":{"adapters":["inventory","order"],"storageSchema":1,"backupSchema":1},
+  "productionAuthorized":false
+}

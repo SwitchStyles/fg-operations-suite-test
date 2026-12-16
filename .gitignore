@@ -6,3 +6,5 @@ browser-results.json
 .reference/
 .integrated/
 __pycache__/
+
+.template/
