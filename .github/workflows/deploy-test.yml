@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       pages: write
+      actions: read
       id-token: write
     environment:
       name: github-pages
@@ -35,7 +36,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for uploaded Pages artifact to become visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 15); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"$ARTIFACT_NAME\" and .expired == false) | .id" | grep -Eq "^[0-9]+$"; then
+              echo "Confirmed Pages artifact $ARTIFACT_NAME is available"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "Pages artifact not visible after upload" >&2
+          exit 1
       - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
         id: deployment
       - run: node scripts/verify-live.mjs
       - uses: actions/upload-artifact@v6
