@@ -31,6 +31,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm test && npm run test:browser
+        env:
+          APPROVED_MODULE: ${{ inputs.module }}
+          APPROVED_COMMIT: ${{ inputs.commit }}
       - run: bash scripts/reference.sh ${{ inputs.module }}
       - run: bash scripts/mapped.sh ${{ inputs.module }}
       - uses: actions/upload-artifact@v6

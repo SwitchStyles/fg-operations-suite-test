@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install chromium firefox
       - name: Execute unchanged pinned tests
         run: bash scripts/reference.sh ${{ matrix.module }}
       - uses: actions/upload-artifact@v6

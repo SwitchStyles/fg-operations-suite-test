@@ -21,6 +21,10 @@ export function compatibility(module,previous,next){
     assert.ok(previous.includes(field)&&next.includes(field),'Missing schema marker '+field);
     assert.equal(get(next),get(previous),'Schema/backup compatibility review required: '+field);
   }
+  // Compare complete multiline validator/restore bodies, not just signatures.
+  const blocks=module==='order'?[['function validateInputs(v){','function snapshot('],['async function restore(file){','let filters='],['function validateRecord(r){','function mergeHistory(']]:[['function migrate(s){','function histValid('],['function validate(s){','function upgradeFryCalibration(']];
+  for(const [begin,end] of blocks){const slice=s=>{const a=s.indexOf(begin),b=s.indexOf(end,a+begin.length);assert.ok(a>=0&&b>a,'Missing compatibility boundary');return s.slice(a,b)};assert.equal(slice(next),slice(previous),'Schema/backup compatibility review required: '+begin)}
+  assert.deepEqual(next.match(/localStorage\.(?:getItem|setItem|removeItem|clear)\([^;\n]*/g),previous.match(/localStorage\.(?:getItem|setItem|removeItem|clear)\([^;\n]*/g),'Storage adapter review required');
   return transform(module,next);
 }
 export function candidateBranch(module,commit){assert.ok(modules.includes(module));assert.match(commit,/^[a-f0-9]{40}$/);return 'integration/'+module+'-'+commit}

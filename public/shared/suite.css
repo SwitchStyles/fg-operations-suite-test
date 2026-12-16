@@ -2,3 +2,6 @@
 .suite-bar a{color:#fff;text-decoration:underline;padding:6px 3px}.suite-bar span{font-weight:400}.suite-bar button{min-height:38px;padding:5px 9px}.suite-bar [hidden]{display:none!important}
 .suite-status{font-size:12px;flex-basis:100%;overflow-wrap:anywhere}
 .suite-bar .test{color:#ffcf66}
+/* Preserve the verified compact Quick Count / forecast keyboard layouts. */
+body.compact-entry .suite-bar,body.keyboard-entry .suite-bar{display:none}
+.suite-bar{padding-top:max(8px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}

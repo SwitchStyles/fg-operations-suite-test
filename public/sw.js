@@ -1,7 +1,9 @@
-const CACHE='fg-suite-test-v1-__BUILD_SHA__';
+const BUILD='__BUILD_SHA__';
+const physical=new URL(self.location.href).searchParams.get('physical')==='2';
+const CACHE='fg-suite-test-v1-'+BUILD+(physical?'-physical2':'');
 const root=new URL(self.registration.scope);
 const assets=['','index.html','styles.css','manifest.json','version.json','icon-180.png','icon-192.png','icon-512.png','inventory/','inventory/index.html','inventory/app.js','order/','order/index.html','order/app.js','migration/','migration/index.html','settings/','settings/index.html','shared/storage.js','shared/pwa.js','shared/module-boot.js','shared/info.js','shared/suite.css','fixtures/inventory.json','fixtures/order.json'];
-self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE);try{const stamp=CACHE.slice('fg-suite-test-v1-'.length);
+self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE);try{const stamp=BUILD;
  if(/^[a-f0-9]{40}$/.test(stamp)){
    const manifestResponse=await fetch(new URL('asset-manifest.json',root),{cache:'reload'});
    if(!manifestResponse.ok)throw Error('Asset manifest unavailable');

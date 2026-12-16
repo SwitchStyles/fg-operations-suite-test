@@ -13,7 +13,8 @@ for(const n of ['inventory','order']){
    const p=dest+'/tests/browser/'+f;
    if(excludes[n].includes(f)){fs.unlinkSync(p);continue}
    let s=fs.readFileSync(p,'utf8').replace(/import\s*\{test,expect\}\s*from\s*['"]@playwright\/test['"]/, "import {test,expect} from '../../mapped-fixture.mjs'").replaceAll('localStorage','suiteStorage').replaceAll("register('./sw.js')","register('../sw.js')");
-   if(n==='order'&&f==='calendar.spec.mjs'){// standalone HTML route/stamp test is reference-only; suite stamp verified separately.
+   if(n==='order'&&f==='calendar.spec.mjs'){
+      s=s.replace("const p=await c.newPage();await p.goto('/');","const p=await c.newPage();await p.goto('http://127.0.0.1:4173/fg-operations-suite-test/order/');await p.waitForFunction(()=>window.suiteModuleReady===true);");// standalone HTML route/stamp test is reference-only; suite stamp verified separately.
       s=s.split("test('stamped HTML displays embedded commit and timestamp'")[0];
    }
    fs.writeFileSync(p,s);
@@ -30,5 +31,5 @@ for(const n of ['inventory','order']){
  await use(page);
  }});
  `);
- fs.writeFileSync(dest+'/playwright.config.mjs',`import {defineConfig} from '@playwright/test';export default defineConfig({testDir:'tests/browser',reporter:[['list'],['json',{outputFile:'browser-results.json'}]],workers:2,use:{baseURL:'http://127.0.0.1:4173/fg-operations-suite-test/${n}/',trace:'retain-on-failure'},projects:['chromium','firefox'].map(browserName=>({name:browserName,use:{browserName}}))});`);
+ fs.writeFileSync(dest+'/playwright.config.mjs',`import {defineConfig} from '@playwright/test';export default defineConfig({testDir:'tests/browser',outputDir:'test-results',reporter:[['list'],['json',{outputFile:'browser-results.json'}]],workers:2,use:{baseURL:'http://127.0.0.1:4173/fg-operations-suite-test/${n}/',trace:'retain-on-failure'},projects:['chromium','firefox'].map(browserName=>({name:browserName,use:{browserName}}))});`);
 }

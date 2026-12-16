@@ -47,7 +47,7 @@
   const api={
     ready,getItem(k){check(k);return values[k]??null},
     setItem(k,v){check(k);if(failed)throw failed;v=String(v);if(values[k]===v)return;values={...values,[k]:v};commit({...values}).catch(()=>{});},
-    async durable(k,v, migration=false){check(k);if(busy)throw Error('Another write is being committed');busy=true;const main=document.querySelector('main');const wasInert=main?.inert;if(main)main.inert=true;try{await this.flush();const next={...values,[k]:String(v)};await commit(next,{migration});values=next;}finally{busy=false;if(main)main.inert=!!wasInert;}},
+    async durable(k,v, migration=false){check(k);if(busy)throw Error('Another write is being committed');busy=true;const main=document.querySelector('main');const wasInert=main?.inert;if(main)main.inert=true;try{await this.flush();const next={...values,[k]:String(v)};await commit(next,{migration});values=next;if(migration)document.dispatchEvent(new Event('suite-migration-committed'));}finally{busy=false;if(main)main.inert=!!wasInert;}},
     async flush(){await tail;if(failed)throw failed},
     get pending(){return pending+(busy?1:0)},get failed(){return !!failed},
     async recovery(){await ready;return req(db.transaction('recovery').objectStore('recovery').get(module))}

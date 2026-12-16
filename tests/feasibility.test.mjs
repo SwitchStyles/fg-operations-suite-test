@@ -8,9 +8,10 @@ const read=f=>fs.readFileSync(f,'utf8'),json=f=>JSON.parse(read(f)), lock=json('
 const src=n=>read('upstream/'+n+'/index.html'), fixture=n=>json('public/fixtures/'+n+'.json');
 function inv(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});const s=transform('inventory',src('inventory')).code;vm.runInContext(s.slice(s.indexOf('const data='),s.indexOf('function refreshProgress')),c);return vm.runInContext('validate(migrate(v))',c)}
 function ord(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});const s=transform('order',src('order')).code;vm.runInContext(s.slice(0,s.indexOf('const buildCommit=')),c);return vm.runInContext('validateInputs(v);v.history.forEach(validateRecord);true',c)}
+const approvedPin=(n,initial)=>process.env.APPROVED_MODULE===n?process.env.APPROVED_COMMIT:initial;
 const candidate=(n,over={})=>({repository:repositories[n],commit:'a'.repeat(40),version:'2.1.0',regression:'success',pages:'success',liveCommit:'a'.repeat(40),...over});
-test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,'7821dedb14a90fc9258f31dbf484a5f5bcc5b34e');verifySource('inventory')});
-test('pinned Order source identity',()=>{assert.equal(lock.modules.order.commit,'e5556cc4155c6db37a10cadfe4650e92189e468a');verifySource('order')});
+test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,approvedPin('inventory','7821dedb14a90fc9258f31dbf484a5f5bcc5b34e'));verifySource('inventory')});
+test('pinned Order source identity',()=>{assert.equal(lock.modules.order.commit,approvedPin('order','e5556cc4155c6db37a10cadfe4650e92189e468a'));verifySource('order')});
 test('manifest scope and path',()=>{let m=json('public/manifest.json');assert.equal(m.scope,'./');assert.equal(m.start_url,'./');assert.equal(m.id,'./');assert.equal(scope,'/fg-operations-suite-test/')});
 test('namespace isolation',()=>{assert.match(read('shared/storage.js'),/fg-suite-test-v1/);assert.doesNotMatch(read('shared/storage.js'),/localStorage|fg-suite-prod/);assert.match(read('public/sw.js'),/fg-suite-test-v1-/)});
 test('Inventory fixture valid',()=>assert.equal(inv(fixture('inventory')),true));
@@ -37,7 +38,7 @@ test('failed regression rejected',()=>assert.throws(()=>eligible('order',lock.mo
 test('mismatched deployment rejected',()=>{assert.throws(()=>eligible('order',lock.modules.order,candidate('order',{liveCommit:'b'.repeat(40)})));assert.throws(()=>eligible('order',lock.modules.order,candidate('order',{pages:'pending'})))});
 test('source repository allowlist',()=>assert.throws(()=>eligible('order',lock.modules.order,candidate('order',{repository:'SwitchStyles/five-guys-order-test'}))));
 test('source checksum mismatch',()=>{assert.throws(()=>validateFile('changed',sha('original')));validateFile('original',sha('original'))});
-test('deterministic generation',()=>{let a=transform('inventory',src('inventory'));assert.deepEqual(a,transform('inventory',src('inventory')));assert.equal(read('public/inventory/app.js'),a.code)});
+test('deterministic generation',()=>{let a=transform('inventory',src('inventory'));assert.deepEqual(a,transform('inventory',src('inventory')));assert.equal(read('public/inventory/app.js'),a.code);const candidate=src('inventory').replace('const data=','/* compatible fixture revision */\nconst data=');assert.match(compatibility('inventory',src('inventory'),candidate).code,/compatible fixture revision/)});
 test('Inventory adapter',()=>{let t=transform('inventory',src('inventory'));assert.match(t.code,/await suiteStorage.durable\(key/);assert.match(t.html,/href="\.\.\/manifest.json"/)});
 test('Order adapter',()=>{let t=transform('order',src('order'));assert.match(t.code,/await suiteStorage.durable\('fg-order-v1'/);assert.match(t.code,/await commitData\(v,true\)/)});
 test('missing transform anchor fails',()=>assert.throws(()=>transform('inventory',src('inventory').replace("if('serviceWorker'in navigator&&location.protocol==='https:')","if(false)"))));
