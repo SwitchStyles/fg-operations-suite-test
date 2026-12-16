@@ -15,6 +15,13 @@
   const physical=document.getElementById('physical-update');
   if(physical)physical.onclick=async()=>{try{if(!reg?.active)throw Error('Wait for offline assets');if(reg.waiting||reg.installing)throw Error('A candidate is already preparing');const url=workerURL();if(new URL(reg.active.scriptURL).searchParams.get('physical')!=='2')url.searchParams.set('physical','2');watch(await navigator.serviceWorker.register(url,{scope:base.pathname,updateViaCache:'none'}));status.textContent='Preparing controlled TEST update…';check()}catch(e){status.textContent=e.message}};
   button.onclick=async()=>{if(!reg?.waiting)return;try{if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();if(!confirm('Apply the verified TEST update now? Saved data is retained.'))return;
-    reg.waiting.postMessage({type:'SKIP_WAITING'});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+    const worker=reg.waiting;
+    if(!worker){status.textContent='No waiting TEST update';button.hidden=true;return}
+    let reloading=false;const reload=()=>{if(reloading)return;reloading=true;location.reload()};
+    navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
+    // Some engines activate a changed script URL without a reliable controllerchange.
+    worker.addEventListener('statechange',()=>{if(worker.state==='activated')reload()});
+    worker.postMessage({type:'SKIP_WAITING'});
+    if(worker.state==='activated')reload();
   }catch{status.textContent='Update deferred: unsaved data'}};
 })();
