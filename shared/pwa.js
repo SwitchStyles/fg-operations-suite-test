@@ -1,27 +1,49 @@
 (() => {
-  const root=new URL(document.querySelector('link[rel=manifest]').href); const base=new URL('./',root);
-  const status=document.getElementById('suite-update-status'), button=document.getElementById('suite-update');
+  const base=new URL('./',document.querySelector('link[rel=manifest]').href);
+  const status=document.getElementById('suite-update-status'),button=document.getElementById('suite-update');
   if(!('serviceWorker' in navigator)){status.textContent='Offline installation unavailable';return}
-  let reg,deferred=false;
-  const check=()=>{if(reg?.waiting){if(!deferred)status.textContent='Verified TEST update available';button.hidden=false;}};
-  const workerURL=()=>new URL('sw.js',base);
+  const sw=navigator.serviceWorker,workerURL=()=>new URL('sw.js',base);
+  let reg,deferred=false,applying=false,preparing=false,expectedURL=null;
+  const waiting=()=>{const w=reg?.waiting,c=sw.controller;return w&&c&&c.state==='activated'&&w!==c&&w.state==='installed'&&(!expectedURL||w.scriptURL===expectedURL)?w:null};
+  const check=()=>{if(applying)return;const w=waiting();button.hidden=!w;if(w&&!deferred)status.textContent='Verified TEST update available';else if(!w&&!preparing&&!deferred&&sw.controller?.state==='activated'&&!reg?.installing)status.textContent='Offline assets ready'};
   const watch=r=>{reg=r;check();r.installing?.addEventListener('statechange',check);r.addEventListener('updatefound',()=>r.installing?.addEventListener('statechange',check))};
-  navigator.serviceWorker.getRegistration(base.pathname).then(existing=>{const active=existing?.active?.scriptURL;const url=workerURL();if(active&&new URL(active).searchParams.get('physical')==='2')url.searchParams.set('physical','2');return navigator.serviceWorker.register(url,{scope:base.pathname,updateViaCache:'none'})}).then(r=>{
+  sw.addEventListener('controllerchange',check);
+  // The waiting property may lag the installing worker's statechange on some engines.
+  setInterval(check,250);
+  sw.getRegistration(base.pathname).then(existing=>existing??sw.register(workerURL(),{scope:base.pathname,updateViaCache:'none'})).then(r=>{
     watch(r);
-    navigator.serviceWorker.ready.then(()=>{if(!reg.waiting)status.textContent='Offline assets ready'});
-    const poll=()=>{if(navigator.onLine)reg.update().catch(()=>{})};window.addEventListener('online',poll);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});setInterval(poll,300000);
+    const poll=()=>{if(navigator.onLine&&!reg.installing&&!reg.waiting&&!applying&&!preparing)reg.update().then(check).catch(()=>{})};
+    window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});setInterval(poll,300000);
   }).catch(e=>{status.textContent='Offline setup failed: '+e.message});
   const physical=document.getElementById('physical-update');
-  if(physical)physical.onclick=async()=>{try{if(!reg?.active)throw Error('Wait for offline assets');if(reg.waiting||reg.installing)throw Error('A candidate is already preparing');const url=workerURL();if(new URL(reg.active.scriptURL).searchParams.get('physical')!=='2')url.searchParams.set('physical','2');watch(await navigator.serviceWorker.register(url,{scope:base.pathname,updateViaCache:'none'}));status.textContent='Preparing controlled TEST update…';check()}catch(e){status.textContent=e.message}};
-  button.onclick=async()=>{if(!reg?.waiting)return;deferred=false;try{if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();if(!confirm('Apply the verified TEST update now? Saved data is retained.'))return;
-    const worker=reg.waiting;
-    if(!worker){status.textContent='No waiting TEST update';button.hidden=true;return}
-    let reloading=false;const reload=()=>{if(reloading)return;reloading=true;location.reload()};
-    navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
-    // Some engines activate a changed script URL without a reliable controllerchange.
-    worker.addEventListener('statechange',()=>{if(worker.state==='activated')reload()});
-    worker.postMessage({type:'SKIP_WAITING'});
-    if(worker.state==='activated')reload();
-  }catch{deferred=true;status.textContent='Update deferred: unsaved data'}};
+  if(physical)physical.onclick=async()=>{
+    if(preparing||applying)return;preparing=true;button.hidden=true;
+    try{
+      const until=Date.now()+10000;
+      while(sw.controller?.state!=='activated'&&Date.now()<until)await new Promise(r=>setTimeout(r,100));
+      reg=await sw.getRegistration(base.pathname);
+      if(!reg?.active||sw.controller?.state!=='activated')throw Error('Wait for offline assets');
+      if(reg.waiting||reg.installing)throw Error('A candidate is already preparing');
+      const url=workerURL();if(new URL(reg.active.scriptURL).searchParams.get('physical')!=='2')url.searchParams.set('physical','2');
+      expectedURL=url.href;deferred=false;status.textContent='Preparing controlled TEST update…';
+      watch(await sw.register(url,{scope:base.pathname,updateViaCache:'none'}));
+    }catch(e){expectedURL=null;deferred=true;status.textContent=e.message}finally{preparing=false;check()}
+  };
+  button.onclick=async()=>{
+    if(applying)return;deferred=false;
+    try{
+      reg=await sw.getRegistration(base.pathname);
+      const worker=waiting();
+      if(!worker){check();return}
+      if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();
+      if(!confirm('Apply the verified TEST update now? Saved data is retained.'))return;
+      applying=true;button.disabled=true;status.textContent='Activating verified TEST update…';
+      let reloading=false;const activated=()=>{if(!reloading&&worker.state==='activated'&&sw.controller?.scriptURL===worker.scriptURL){reloading=true;location.reload()}};
+      sw.addEventListener('controllerchange',activated);worker.addEventListener('statechange',activated);
+      worker.postMessage({type:'SKIP_WAITING'});
+      const timer=setInterval(()=>{activated();if(reloading)clearInterval(timer)},250);
+      setTimeout(()=>{clearInterval(timer);if(!reloading){applying=false;button.disabled=false;deferred=true;status.textContent='Activation not confirmed — retry the TEST update'}},15000);
+      activated();
+    }catch{applying=false;button.disabled=false;deferred=true;status.textContent='Update deferred: unsaved data'}
+  };
 })();

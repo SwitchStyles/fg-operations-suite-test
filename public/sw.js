@@ -19,7 +19,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await cach
  else throw Error('Unstamped deployment');}catch(err){await caches.delete(CACHE);throw err}})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Retain prior Suite caches for rollback; never touch other application caches.
-self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});
+self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')e.waitUntil(self.skipWaiting())});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==root.origin||!u.pathname.startsWith(root.pathname))return;
  const rel=u.pathname.slice(root.pathname.length);if(!assets.includes(rel))return;
  e.respondWith(caches.open(CACHE).then(async c=>{const r=await c.match(new URL(rel,root));return r||fetch(e.request)}));
