@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {transform,sha} from './build.mjs';
-export const modules=['inventory','order'];
-export const repositories={inventory:'SwitchStyles/five-guys-inventory',order:'SwitchStyles/five-guys-order'};
+import {upstream,byId} from './registry.mjs';
+export const modules=upstream.map(m=>m.id);
+export const repositories=Object.fromEntries(upstream.map(m=>[m.id,m.source.repository]));
 export const scope='/fg-operations-suite-test/';
 export function eligible(module,current,candidate){
   assert.equal(candidate.repository,repositories[module],'Repository identity mismatch');
@@ -34,16 +35,17 @@ export function productionAllowed(){return false}
 export function candidateAllowed(repository,ref){return repository==='SwitchStyles/fg-operations-suite-test'&&ref==='refs/heads/main'}
 const api=async path=>{const r=await fetch('https://api.github.com'+path,{headers:{Accept:'application/vnd.github+json',...(process.env.GITHUB_TOKEN?{Authorization:'Bearer '+process.env.GITHUB_TOKEN}:{})}});if(!r.ok)throw Error('GitHub HTTP '+r.status+' '+path);return r.json()};
 export async function discover(module){
-  const repository=repositories[module],branch=await api('/repos/'+repository+'/branches/main'),commit=branch.commit.sha;
+  const source=byId(module).source;assert.equal(source.kind,'upstream');
+  const repository=source.repository,branch=await api('/repos/'+repository+'/branches/'+source.branch),commit=branch.commit.sha;
   const runs=(await api('/repos/'+repository+'/actions/runs?head_sha='+commit+'&per_page=100')).workflow_runs;
-  const root='https://switchstyles.github.io/'+repository.split('/')[1]+'/';
+  const root='https://switchstyles.github.io/'+source.pages+'/';
   const page=await fetch(root+'?build='+commit,{cache:'no-store'});assert.ok(page.ok);const html=await page.text();
-  const liveCommit=module==='inventory'?html.match(/data-build="([a-f0-9]{40})"/)?.[1]:html.match(/id="buildCommit">([a-f0-9]{40})</)?.[1];
+  const liveCommit=source.stamp==='inventory'?html.match(/data-build="([a-f0-9]{40})"/)?.[1]:html.match(/id="buildCommit">([a-f0-9]{40})</)?.[1];
   const version=html.match(/Version (\d+\.\d+\.\d+)/)?.[1];
   const sw=await (await fetch(root+'sw.js?build='+commit,{cache:'no-store'})).text();
   assert.ok(sw.includes(commit),'Live SW mismatch');
   const outcome=name=>runs.find(r=>r.head_sha===commit&&r.name===name&&r.status==='completed')?.conclusion??'pending';
-  return {repository,commit,version,liveCommit,regression:outcome('Regression tests'),pages:outcome('Stamped Production Pages')};
+  return {repository,commit,version,liveCommit,regression:outcome(source.regression),pages:outcome(source.deployment)};
 }
 export async function retrieve(candidate,dir){
   const tree=await api('/repos/'+candidate.repository+'/git/trees/'+candidate.commit+'?recursive=1');assert.ok(!tree.truncated);

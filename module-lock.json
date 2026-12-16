@@ -78,6 +78,17 @@
         "tests/verify-dependency-integrity.mjs": "c8b583944b2a9a837f356bedefefee55813cfa3dc4136f1b62b649086b6b7d84",
         "tests/yields.json": "36c9dc0be72d304d2da53daca5e5727c9ba02447a95df76f7456efc4498de65f"
       }
+    },
+    "compatibility": {
+      "version": "1.0.0",
+      "repository": "SwitchStyles/fg-operations-suite-test",
+      "sourceDigest": "d26de2e24abba1f2634e6bcce59be1bce91e50b40e2195f15950f894f2aa91bb",
+      "storageSchema": 1,
+      "backupSchema": 1,
+      "files": {
+        "calculator.mjs": "ae245b4e80f2245905f7fe84eef2ac25e62389afb2ee0b175a1bc6f16fbb6cae",
+        "module.mjs": "911a1acaf948bf1e306e495b0eb19314a7e762115fae96e76b90504d2d72975c"
+      }
     }
   }
 }

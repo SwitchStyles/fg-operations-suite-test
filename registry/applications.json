@@ -1,0 +1,8 @@
+{
+  "contract": 1,
+  "applications": [
+    {"id":"inventory","name":"Inventory Calculator","label":"Inventory","route":"inventory/","visibility":"public","adapter":"inventory","source":{"kind":"upstream","repository":"SwitchStyles/five-guys-inventory","branch":"main","pages":"five-guys-inventory","stamp":"inventory","regression":"Regression tests","deployment":"Stamped Production Pages"},"assets":["index.html","app.js"],"storage":{"kind":"legacy","schema":1,"backup":1},"capabilities":["offline","backup","calculate"],"icon":"icon-192.png"},
+    {"id":"order","name":"Order Calculator","label":"Order","route":"order/","visibility":"public","adapter":"order","source":{"kind":"upstream","repository":"SwitchStyles/five-guys-order","branch":"main","pages":"five-guys-order","stamp":"order","regression":"Regression tests","deployment":"Stamped Production Pages"},"assets":["index.html","app.js"],"storage":{"kind":"legacy","schema":1,"backup":1},"capabilities":["offline","backup","calculate"],"icon":"icon-192.png"},
+    {"id":"compatibility","name":"Module Compatibility Check","label":"Compatibility Check","route":"compatibility/","visibility":"developer","adapter":"native","source":{"kind":"native","directory":"modules/compatibility"},"assets":["index.html","calculator.mjs","module.mjs"],"storage":{"kind":"isolated","schema":1,"backup":1},"capabilities":["offline","backup","calculate"],"icon":"icon-192.png"}
+  ]
+}

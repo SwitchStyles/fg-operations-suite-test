@@ -31,3 +31,56 @@ Detection scheduled at minutes 7 and 37, manual run also available. Verify exact
 12. Verify both original Home Screen apps and existing data are unchanged.
 
 Stop before production/full development. Gate requires all 12 physical checks.
+
+## Expandable architecture — TEST Revision 1
+
+This is the same installed Suite PWA and the same TEST scope. Inventory and Order
+remain pinned to their previously certified production source snapshots. No
+standalone calculator or Operations Hub repository is changed. The synthetic
+compatibility module is developer-visible only (not an authorization boundary).
+Production is prohibited.
+
+- `registry/applications.json`: stable IDs, routes, labels, capabilities, adapter,
+  visibility, storage/backup versions, icon, local assets and source identity.
+- `registry/module-contract.json`: contract version 1; legacy adapters kept
+  intact, new modules use the native template. Registry validation is mandatory.
+- `module-lock.json`: exact upstream commits and per-file SHA-256; native
+  fixture has independently pinned per-file hashes and combined content digest.
+- `templates/calculator/`, `scripts/build-template.mjs`: native UI and local
+  standalone TEST export (`node scripts/build-template.mjs compatibility`).
+  This is not a deployed standalone calculator. A new real calculator needs a
+  reviewed descriptor, calculator implementation and UI fields for its use case.
+- Native module storage uses its own IndexedDB name `fg-suite-test-module-ID`;
+  standalone fixture uses `fg-standalone-test-module-ID`. Existing legacy IDB
+  `fg-suite-test-v1` version 1 is unchanged. Native backups explicitly identify
+  the module and schema. Restore takes a transactional recovery snapshot.
+- Generated registry navigation, diagnostics and offline cache membership are
+  built locally; unregistered routes/assets fail the build. Stamped installs
+  verify every cached asset against the release manifest.
+- Scheduled release detection is report-only and reads registry-approved external
+  sources, requiring successful upstream regression, stamped Pages and matching
+  live commit. Controlled candidate workflow takes a registry ID and exact SHA,
+  checks compatibility, runs all lanes, exports an artifact only. Native changes
+  require compatible contract/storage/backup and reviewed source digest.
+- PR certification requires both reference and integrated lanes. Main-only TEST
+  deployment runs both lanes again before publishing and verifies the live
+  stamped assets. No production permissions or production deploy workflows.
+  Main protection must require the Suite TEST certification status and PRs,
+  require latest base, prohibit force pushes/deletions and administrator bypass.
+
+### Regression and gate
+
+Retain 426 upstream reference executions, 394 inherited mapped executions and
+96 Suite feasibility checks. Add 72 Node architecture checks and 16 browser
+checks per Chromium, Firefox and WebKit (48), for a target 1,036 executions.
+Report completed counts separately and do not claim target as result. Physical
+iPhone verification (20 checks) and explicit approval are required before Prep
+or any subsequent development. Synthetic data only in TEST.
+
+### Baseline
+
+Suite e31b5cf0ffb77293032688ef808dcfeb1fa9cdbd: 916 executions previously certified,
+12/12 physical results reported passed. Inventory source
+7821dedb14a90fc9258f31dbf484a5f5bcc5b34e, Order source
+e5556cc4155c6db37a10cadfe4650e92189e468a. Existing Suite install, storage, and
+original calculator Home Screen icons must be retained.

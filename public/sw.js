@@ -2,7 +2,7 @@ const BUILD='__BUILD_SHA__';
 const physical=new URL(self.location.href).searchParams.get('physical')==='2';
 const CACHE='fg-suite-test-v1-'+BUILD+(physical?'-physical2':'');
 const root=new URL(self.registration.scope);
-const assets=['','index.html','styles.css','manifest.json','version.json','icon-180.png','icon-192.png','icon-512.png','inventory/','inventory/index.html','inventory/app.js','order/','order/index.html','order/app.js','migration/','migration/index.html','settings/','settings/index.html','shared/storage.js','shared/pwa.js','shared/module-boot.js','shared/info.js','shared/suite.css','fixtures/inventory.json','fixtures/order.json'];
+const assets=["","application-registry.json","compatibility/","compatibility/calculator.mjs","compatibility/index.html","compatibility/module.mjs","fixtures/inventory.json","fixtures/order.json","icon-180.png","icon-192.png","icon-512.png","index.html","inventory/","inventory/app.js","inventory/index.html","manifest.json","migration/","migration/index.html","order/","order/app.js","order/index.html","settings/","settings/index.html","shared/info.js","shared/module-boot.js","shared/native-boot.mjs","shared/native-storage.mjs","shared/preferences.js","shared/pwa.js","shared/storage.js","shared/suite.css","styles.css","version.json"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE);try{const stamp=BUILD;
  if(/^[a-f0-9]{40}$/.test(stamp)){
    const manifestResponse=await fetch(new URL('asset-manifest.json',root),{cache:'reload'});

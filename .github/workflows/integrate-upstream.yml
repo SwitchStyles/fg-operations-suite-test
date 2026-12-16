@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       module:
-        type: choice
-        options: [inventory, order]
+        type: string
+        description: Registry-approved upstream module ID
         required: true
       commit:
         type: string

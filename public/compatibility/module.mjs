@@ -1,0 +1,1 @@
+export default Object.freeze({id:'compatibility',name:'Module Compatibility Check',version:'1.0.0',contract:1,storageSchema:1,backupSchema:1,capabilities:['offline','backup','calculate'],releaseNotes:'Synthetic compatibility fixture; no operational data.'});

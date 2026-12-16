@@ -3,22 +3,24 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {applications,upstream,native,byId,verifyNative,offlineAssets,nav,cards,htmlEscape,registry,contract} from './registry.mjs';
 const lock=JSON.parse(fs.readFileSync('module-lock.json'));
 export const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 export function replaceOnce(source,before,after){assert.equal(source.split(before).length,2,'Adapter conflict: '+before.slice(0,90));return source.replace(before,()=>after)}
 export function transform(module,html){
   const split=html.split('<script>');assert.equal(split.length,2,'Expected one classic script');
   let [markup,rest]=split;const [script,ending]=rest.split('</script>');assert.ok(ending!==undefined);
+  const descriptor=byId(module);assert.equal(descriptor.source.kind,'upstream');
   let code=script;
   // Remove standalone SW bootstrap, preserve the application's init and rendering.
   const marker="if('serviceWorker'in navigator&&location.protocol==='https:')";
   assert.equal(code.split(marker).length,2,'Standalone SW adapter conflict');code=code.split(marker)[0];
   code=code.replaceAll('localStorage','suiteStorage');
-  if(module==='inventory'){
+  if(descriptor.adapter==='inventory'){
     code=replaceOnce(code,"state=s;render();notice('Backup restored.')","await suiteStorage.durable(key,JSON.stringify(s),true);state=s;render();notice('Backup restored.')");
     code=replaceOnce(code,"let s=JSON.parse(await e.target.files[0].text());if(!validate(migrate(s)))","let s=JSON.parse(await e.target.files[0].text());if(!validate(migrate(s)))");
     code=replaceOnce(code,"if(confirm('Replace current inventory, calibration and history with this backup?'))","if(confirm('Replace current inventory, calibration and history with this backup?'))");
-  }else{
+  }else if(descriptor.adapter==='order'){
     code=replaceOnce(code,'function commitData(next){','async function commitData(next,migration=false){');
     code=replaceOnce(code,"try{suiteStorage.setItem('fg-order-v1',JSON.stringify(next))}","try{await suiteStorage.durable('fg-order-v1',JSON.stringify(next),migration)}");
     code=replaceOnce(code,'function saveRecord(status){','async function saveRecord(status){');
@@ -30,22 +32,43 @@ export function transform(module,html){
   new vm.Script(code);
   markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"').replace(/href="(?:\.\/)?icon-\d+\.png"/g,'href="../icon-192.png"');
   markup=markup.replace('</style>','</style><link rel="stylesheet" href="../shared/suite.css">');
-  const bar='<div class="suite-bar"><a data-suite-nav href="../">Operations Hub</a><a data-suite-nav href="../inventory/">Inventory</a><a data-suite-nav href="../order/">Order</a><a data-suite-nav href="../migration/">Migration</a><span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
+  const bar='<div class="suite-bar">'+nav()+'<span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
   markup=module==='inventory'?replaceOnce(markup,'<main>',bar+'<main>'):replaceOnce(markup,'<body>','<body>'+bar);
   markup=markup.replaceAll('Local storage','Suite storage').replace('Saved on this device when browser storage is available.','Saved in isolated Suite TEST storage.');
-  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/module-boot.js"></script>'+ending,code};
+  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+ending,code};
 }
 export function verifySource(module){
   const dir='upstream/'+module;
   for(const [file,hash] of Object.entries(lock.modules[module].files))assert.equal(sha(fs.readFileSync(dir+'/'+file)),hash,module+'/'+file);
 }
 export function generate(){
-  for(const module of ['inventory','order']){
+  const knownDirectories=new Set(['shared','fixtures','migration','settings',...applications.map(m=>m.id)]);
+  for(const entry of fs.readdirSync('public',{withFileTypes:true}))if(entry.isDirectory())assert.ok(knownDirectories.has(entry.name),'Unregistered public route: '+entry.name);
+  for(const m of applications){const dir='public/'+m.route;if(fs.existsSync(dir))for(const f of fs.readdirSync(dir,{recursive:true}).filter(f=>fs.statSync(dir+f).isFile()))assert.ok(m.assets.includes(f),'Unregistered module asset: '+m.id+'/'+f)}
+
+  for(const {id:module} of upstream){
     verifySource(module);
     const {html,code}=transform(module,fs.readFileSync('upstream/'+module+'/index.html','utf8'));
     fs.mkdirSync('public/'+module,{recursive:true});fs.writeFileSync('public/'+module+'/index.html',html);fs.writeFileSync('public/'+module+'/app.js',code);
   }
   for(const f of fs.readdirSync('shared'))fs.copyFileSync('shared/'+f,'public/shared/'+f);
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'feasibility'},null,2));
+  fs.writeFileSync('public/index.html',fs.readFileSync('templates/dashboard.html','utf8').replace('<!-- CONFIGURED_MODULES -->',cards()));
+  for(const m of native){
+    verifyNative(m,lock);
+    const descriptorSource=fs.readFileSync(m.source.directory+'/module.mjs','utf8');
+    const descriptor=JSON.parse(JSON.stringify(vm.runInNewContext(descriptorSource.replace('export default',''),{})));
+    assert.equal(descriptor.id,m.id);assert.equal(descriptor.version,lock.modules[m.id].version);assert.equal(descriptor.contract,contract.version);assert.equal(descriptor.storageSchema,m.storage.schema);assert.equal(descriptor.backupSchema,m.storage.backup);assert.deepEqual(descriptor.capabilities,m.capabilities);
+    assert.doesNotMatch(fs.readFileSync(m.source.directory+'/calculator.mjs','utf8'),/localStorage|indexedDB|serviceWorker|https?:\/\//,'Native calculator must use shared services');
+    const dest='public/'+m.route;fs.mkdirSync(dest,{recursive:true});
+    fs.writeFileSync(dest+'index.html',renderTemplate(m));
+    for(const f of m.assets.filter(f=>f!=='index.html'))fs.copyFileSync(m.source.directory+'/'+f,dest+f);
+  }
+  fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
+  for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture'},null,2));
+  fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
+}
+export function renderTemplate(m,{standalone=false}={}){
+  return fs.readFileSync('templates/calculator/index.html','utf8').replaceAll('__MODULE_NAME__',htmlEscape(m.name)).replaceAll('__BASE__',standalone?'./':'../').replace('__NAV__',standalone?'':nav()).replace('__ENVIRONMENT__',standalone?'standalone-test':'suite-test');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===new URL(import.meta.url).pathname)generate();

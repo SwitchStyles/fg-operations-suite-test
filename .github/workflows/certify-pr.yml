@@ -1,0 +1,22 @@
+name: Suite TEST pull request certification
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  reference:
+    uses: ./.github/workflows/reference-regression.yml
+  regression:
+    uses: ./.github/workflows/suite-regression.yml
+  certification:
+    name: Suite TEST certification
+    if: always()
+    needs: [reference, regression]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all reference and integrated lanes
+        env:
+          REFERENCE: ${{ needs.reference.result }}
+          REGRESSION: ${{ needs.regression.result }}
+        run: test "$REFERENCE" = success && test "$REGRESSION" = success
