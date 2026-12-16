@@ -1,0 +1,4 @@
+.suite-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#161619;color:#fff;font:600 13px system-ui;position:relative;z-index:1}
+.suite-bar a{color:#fff;text-decoration:underline;padding:6px 3px}.suite-bar span{font-weight:400}.suite-bar button{min-height:38px;padding:5px 9px}.suite-bar [hidden]{display:none!important}
+.suite-status{font-size:12px;flex-basis:100%;overflow-wrap:anywhere}
+.suite-bar .test{color:#ffcf66}

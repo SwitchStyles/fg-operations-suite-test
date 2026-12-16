@@ -1,0 +1,552 @@
+
+const defaults=[["Hamburger Buns", "box", 1868, [["Bags", 187], ["Racks", 934]], true], ["Hot Dog Buns", "box", 17161, [["Bags", 2860], ["Racks", 17161]], true], ["Pickles", "case", 13176, [["Jars", 3294]], false], ["Potatoes", "bag", 664, [["Bags", 664]], false], ["Bacon", "case", 4857, [["Cases", 4857]], false], ["Ground Beef", "case", 675, [["Cases", 675]], false], ["Hot Dogs", "case", 35752, [["Cases", 35752], ["Bags", 8938]], false], ["Cheese", "case", 5407, [["Cases", 5407], ["Sleeves", 1352]], false], ["Lettuce", "case", 16234, [["Cases", 16234], ["Heads", 676]], false], ["Jalapeños", "case", 15939, [["Cases", 15939]], false], ["Green Peppers", "case", 22852, [["Cases", 22852]], false], ["Mushrooms", "case", 15308, [["Cases", 15308], ["Bags", 3827]], false], ["Onions", "bag", 14872, [["Bags", 14872]], false], ["Tomatoes", "case", 7334, [["Cases", 7334]], false]];
+const clone=x=>JSON.parse(JSON.stringify(x));
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const add=(s,n)=>{let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());const day=s=>new Date(s+'T12:00:00').getDay();
+const next=(s,w)=>add(s,(w-day(s)+7)%7);
+const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const defaultSchedules=[{id:'tue',o:2,d:3},{id:'fri',o:5,d:6}];
+function validSchedules(a){return Array.isArray(a)&&a.length>=2&&a.length<=3&&a.every(x=>x&&typeof x.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(x.id)&&x.id!=='custom'&&Number.isInteger(x.o)&&x.o>=0&&x.o<7&&Number.isInteger(x.d)&&x.d>=0&&x.d<7)&&new Set(a.map(x=>x.id)).size===a.length&&new Set(a.map(x=>x.d)).size===a.length}
+let state={schedules:clone(defaultSchedules),products:clone(defaults),mode:'tue',order:next(today(),2),delivery:'',end:'',forecasts:{},counts:{},final:{},dark:false};
+try{let saved=JSON.parse(suiteStorage.getItem('fg-order-v1'));if(saved)state={...state,...saved}}catch(e){}
+function normalizeSchedules(){if(!validSchedules(state.schedules))state.schedules=clone(defaultSchedules);if(state.mode!=='custom'&&!state.schedules.some(x=>x.id===state.mode)){state.mode=state.schedules[0].id;state.order=next(today(),state.schedules[0].o)}}
+normalizeSchedules();
+let tab='Forecast', storageOK=true;
+const save=()=>{try{suiteStorage.setItem('fg-order-v1',JSON.stringify(state));storageOK=true}catch(e){storageOK=false}};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural=(unit,n)=>Number(n)===1?unit:unit==='box'?'boxes':unit+'s';
+const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+const nice=s=>new Date(s+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+const valid=x=>x!==''&&x!==undefined&&x!==null&&Number.isFinite(Number(x))&&Number(x)>=0;
+function activeSchedule(){return state.schedules.find(x=>x.id===state.mode)||state.schedules[0]}
+function recurringCycle(o,r){const d=next(o,r.d),gap=Math.min(...state.schedules.map(x=>(x.d-r.d+7)%7||7));return {o,d,e:add(d,gap),mode:r.id}}
+function schedule(){let o=state.order,d=state.delivery,e=state.end;if(state.mode!=='custom'&&o){({d,e}=recurringCycle(o,activeSchedule()))}return {o,d,e,ok:!!(o&&d&&e&&o<=d&&d<=e&&(new Date(e)-new Date(o))/86400000<=60)}}
+function range(a,b){let r=[];for(let s=a;s&&s<=b&&r.length<62;s=add(s,1))r.push(s);return r}
+function forecast(s){let f=state.forecasts[s];return f?.status==='closed'?0:valid(f?.sales)?Number(f.sales):null}
+function sum(ds){return ds.reduce((a,d)=>a+(forecast(d)??0),0)}
+const packSizes=Object.freeze({'Hot Dogs':4,Cheese:4,Lettuce:24,Mushrooms:4});
+const decimalProducts=['Jalapeños','Green Peppers','Onions','Tomatoes'];
+let replayingHistory=false;
+const partial=(name,source=state)=>Object.hasOwn(packSizes,name)&&(source===state&&!replayingHistory||source.partialCases?.[name]===true);
+const allowsDecimal=(name,index)=>decimalProducts.includes(name)||(index===0&&partial(name));
+// Safety stock targets are expressed in sales coverage, not purchase cost.
+function safetyCoverage(demand,y,stock,config={mode:'off',value:0},enabled=true){
+  const mode=enabled?config.mode:'off',v=Number(config.value);
+  if(!Number.isFinite(v)||v<0||!['off','fixed','percentage','target'].includes(mode))throw Error('Invalid safety stock');
+  const extra=mode==='fixed'?v*y:mode==='percentage'?demand*v/100:mode==='target'?Math.max(0,v-demand):0;
+  const target=demand+extra,exact=Math.max(0,target-stock)/y;
+  return {mode,extra,target,exact,qty:Math.ceil(Math.max(0,exact-1e-10)),reserveUnits:extra/y,percent:demand>0?extra/demand*100:null};
+}
+function safetyConfig(name){return state.safety?.overrides?.[name]??state.safety?.preferences?.[name]??{mode:'off',value:0}}
+function calc(p){
+  let {o,d,e,ok}=schedule();
+  let [name,unit,y,fields,bread]=p;
+  let start=bread?o:add(o,1), dates=ok?range(start,e):[];
+  let missing=dates.filter(s=>forecast(s)===null);
+  const vals=fields.map((f,i)=>state.counts[name]?.[i]);
+  const counted=vals.every((v,i)=>v==null||v===''||(valid(v)&&(allowsDecimal(name,i)||Number.isInteger(Number(v)))));
+  // Legacy orders use independently edited loose yields. In partial mode convert
+  // whole pieces to cases before applying the case yield, with no intermediate rounding.
+  const amount=i=>valid(vals[i])?Number(vals[i]):0;
+  const stock=partial(name)
+    ? (amount(0)+amount(1)/packSizes[name])*fields[0][1]
+    : fields.reduce((a,f,i)=>a+amount(i)*f[1],0);
+  let demand=sum(dates);let preDates=ok?range(start,add(d,bread?0:-1)):[];let pre=sum(preDates);let safety=safetyCoverage(demand,y,stock,safetyConfig(name),state.safety?.enabled===true);let exact=safety.exact;let ready=ok&&!missing.length&&counted&&y>0&&fields.every(f=>f[1]>0);return {ready,missing,counted,stock,demand,pre,short:Math.max(0,pre-stock),exact,qty:safety.qty,dates,safety}}
+function set(k,v){state[k]=v;save();render()}
+function changeMode(v){let old=schedule();state.mode=v;if(v!=='custom')state.order=next(today(),activeSchedule().o);else{state.delivery=old.d;state.end=old.e}save();render()}
+function resetScheduleDate(){state.order=state.mode==='custom'?today():next(today(),activeSchedule().o);if(state.mode==='custom'){state.delivery=add(state.order,1);state.end=add(state.delivery,4)}save();render()}
+function dateChange(v){if(!v)return;state.order=state.mode==='custom'?v:next(v,activeSchedule().o);save();render()}
+function scheduleOptions(){return state.schedules.map(r=>`<option value="${esc(r.id)}" ${state.mode===r.id?'selected':''}>${weekdays[r.o]} → ${weekdays[r.d]}</option>`).join('')}
+function weekdayOptions(v){return weekdays.map((w,i)=>`<option value="${i}" ${i===v?'selected':''}>${w}</option>`).join('')}
+let draftSchedules=null;
+function scheduleSettings(){let rows=draftSchedules||state.schedules;return `<section><h2>Recurring store schedules</h2><p class="muted">Configure two regular schedules, with an optional third. Coverage includes the next scheduled delivery day, matching the original calculator. Same weekday means same-day delivery.</p>${rows.map((r,i)=>`<article><h3>Schedule ${i+1}</h3><div class="grid"><label>Order day<select onchange="editSchedule(${i},'o',this.value)">${weekdayOptions(r.o)}</select></label><label>Delivery day<select onchange="editSchedule(${i},'d',this.value)">${weekdayOptions(r.d)}</select></label></div><button ${rows.length<=2?'disabled':''} onclick="removeSchedule(${i})">Remove</button></article>`).join('')}<p><button ${rows.length>=3?'disabled':''} onclick="addSchedule()">Add third schedule</button> <button class="primary" onclick="applySchedules()">Save schedules</button></p><button onclick="restoreSchedules()">Restore default schedules</button>${draftSchedules?'<p class="warn">Unsaved schedule changes.</p>':''}</section>`}
+function editSchedule(i,k,v){draftSchedules??=clone(state.schedules);draftSchedules[i][k]=Number(v);render()}
+function removeSchedule(i){draftSchedules??=clone(state.schedules);if(draftSchedules.length>2)draftSchedules.splice(i,1);render()}
+function addSchedule(){draftSchedules??=clone(state.schedules);if(draftSchedules.length>=3)return;let d=weekdays.findIndex((_,i)=>!draftSchedules.some(x=>x.d===i));let id='s'+Date.now();while(draftSchedules.some(x=>x.id===id))id+='x';draftSchedules.push({id,o:(d+6)%7,d});render()}
+function applySchedules(){if(!draftSchedules)return;if(!validSchedules(draftSchedules)){alert('Use two or three schedules with different delivery weekdays.');return}state.schedules=clone(draftSchedules);draftSchedules=null;normalizeSchedules();if(state.mode!=='custom')state.order=next(today(),activeSchedule().o);save();render()}
+function restoreSchedules(){if(confirm('Restore Tuesday/Wednesday and Friday/Saturday schedules? Other data will be kept.')){draftSchedules=clone(defaultSchedules);applySchedules()}}
+function input(v,handler,step='1'){return `<input type="number" min="0" step="${step}" inputmode="decimal" value="${esc(v)}" onchange="${handler}">`}
+function updateForecast(d,k,v){state.forecasts[d]={...state.forecasts[d],[k]:v};save();render()}
+function forecastInput(d,v){return `<input class="forecast-entry" type="number" min="0" step="0.01" inputmode="decimal" enterkeyhint="next" value="${esc(v)}" oninput="forecastSales('${d}',this.value)" onkeydown="forecastNext(event)">`}
+function forecastSales(d,v){state.forecasts[d]={...state.forecasts[d],sales:v};save();let s=schedule();document.getElementById('standardForecast').textContent=money(sum(range(add(s.o,1),s.e)));document.getElementById('breadForecast').textContent=money(sum(range(s.o,s.e)));const planner=document.getElementById('coveragePlanner');if(planner)planner.outerHTML=coveragePlanner()}
+function forecastNext(e){if(e.key!=='Enter')return;e.preventDefault();let fields=[...document.querySelectorAll('.forecast-entry:not(:disabled)')],next=fields[fields.indexOf(e.target)+1];if(next)next.focus();else e.target.blur()}
+function count(n,i,v,el){(state.counts[n]??={})[i]=v;save();let p=state.products.find(p=>p[0]===n),c=calc(p),u=p[1],b=p[4];el.closest('article').querySelector('.inventory-result').innerHTML=inventoryResult(c,u,b)}
+function inventoryResult(c,u,b){return `<small>On-hand yield: ${money(c.stock)}</small>${c.ready?`<div class="result">${b?c.exact.toFixed(2):c.qty} ${plural(u,b?c.exact:c.qty)} suggested</div>${c.short>0?`<p class="warn">Potential ${b?'pre-thaw':'pre-delivery'} shortage: ${money(c.short)} sales coverage</p>`:''}`:'<p class="muted">Check inventory values and required forecasts.</p>'}`}
+function inventoryFields(p){
+  const [name,,,fields]=p;
+  return '<div class="grid">'+fields.map(([label],i)=>{
+    const dec=allowsDecimal(name,i);
+    return `<label>${esc(label)}${dec?' (partial allowed)':''}${inventoryInput(name,i,dec)}</label>`;
+  }).join('')+'</div>';
+}
+function inventoryInput(n,i,dec){let v=state.counts[n]?.[i];return `<input class="inventory-entry" type="number" min="0" step="${dec?'0.01':'1'}" inputmode="${dec?'decimal':'numeric'}" enterkeyhint="next" placeholder="0" value="${esc(v)}" oninput="count('${n}',${i},this.value,this)" onkeydown="inventoryNext(event)">`}
+function inventoryNext(e){if(e.key!=='Enter')return;e.preventDefault();let fields=[...document.querySelectorAll('.inventory-entry')],next=fields[fields.indexOf(e.target)+1];if(next)next.focus();else e.target.blur()}
+
+function finalQty(n,v){state.final[n]=v;save();render()}
+const settingsOpen=new Set();
+function toggleSettings(id){if(settingsOpen.has(id))settingsOpen.delete(id);else settingsOpen.add(id);const panel=document.getElementById('settings-'+id);panel.hidden=!settingsOpen.has(id);const btn=document.getElementById('toggle-'+id);btn.setAttribute('aria-expanded',String(!panel.hidden));}
+function settingsPanel(id,title,desc,content){return '<section class="settings-panel"><button class="settings-toggle" id="toggle-'+id+'" aria-controls="settings-'+id+'" aria-expanded="'+settingsOpen.has(id)+'" onclick="toggleSettings(\''+id+'\')"><span>'+title+'<small>'+desc+'</small></span><span class="chevron" aria-hidden="true">⌄</span></button><div id="settings-'+id+'" '+(settingsOpen.has(id)?'':'hidden')+'>'+content+'</div></section>'}
+function go(t){if(t==='Safety Stock'){settingsOpen.add('safety');tab='Settings';render();document.getElementById('toggle-safety').scrollIntoView({block:'start'});return}tab=t==='Schedule'?'Forecast':t;render();window.scrollTo(0,0)}
+function toggleTheme(){state.dark=!state.dark;save();document.body.classList.toggle('dark',state.dark);updateThemeButton()}
+function updateThemeButton(){const b=document.getElementById('themeToggle');b.setAttribute('aria-label',state.dark?'Switch to light mode':'Switch to dark mode');b.title=b.getAttribute('aria-label');b.innerHTML=state.dark?'☀':'☾'}
+function safetyState(){return state.safety??={enabled:false,preferences:{},overrides:{}}}
+function safetyToggle(on){safetyState().enabled=on;save();render()}
+function safetyEdit(name,scope,mode,value){
+  if(!['preferences','overrides'].includes(scope)||!defaults.some(p=>p[0]===name)||!['off','fixed','percentage','target'].includes(mode)||(value!==null&&value!==''&&!valid(value))){alert('Enter a nonnegative safety stock value.');render();return}
+  const map=safetyState()[scope],previous=map[name],values={...previous?.values};
+  if(previous)values[previous.mode]=previous.value;
+  const product=state.products.find(p=>p[0]===name),target=state.coverageTargets?.[product[4]?1:0];
+  const next=value===null?(mode==='target'&&valid(target)?Number(target):(values[mode]??0)):Number(value);
+  values[mode]=next;map[name]={mode,value:next,values};save();render()
+}
+function resetSafetyScope(scope){
+ if(!['preferences','overrides'].includes(scope))return;
+ const message=scope==='preferences'?'Are you sure you want to reset all permanent Safety Stock preferences? Temporary overrides will be kept.':'Are you sure you want to clear all temporary Safety Stock overrides? Permanent preferences will be kept.';
+ if(confirm(message)){safetyState()[scope]={};save();render()}
+}
+function safetyClear(name){delete safetyState().overrides[name];save();render()}
+function safetyBreakdown(c,p){
+ const original=safetyCoverage(c.demand,p[2],c.stock,{mode:'off',value:0});
+ const fmt=x=>p[4]?x.exact.toFixed(2):x.qty;
+ const comparison=c.ready?'<div class="line"><span>Original suggested order</span><span>'+fmt(original)+' '+plural(p[1],2)+'</span></div><div class="line"><span>Adjusted suggested order</span><strong>'+fmt(c.safety)+' '+plural(p[1],2)+'</strong></div>':'';
+  const q=p[4]?(valid(state.final[p[0]])&&Number.isInteger(Number(state.final[p[0]]))?Number(state.final[p[0]]):null):c.qty;
+  return comparison+'<div class="line"><span>Original forecast</span><span>'+money(c.demand)+'</span></div><div class="line"><span>Additional coverage</span><span>'+money(c.safety.extra)+'</span></div><div class="line"><span>Reserve equivalent</span><span>'+c.safety.reserveUnits.toFixed(2)+' '+plural(p[1],2)+' · '+(c.safety.percent===null?'N/A':c.safety.percent.toFixed(2)+'%')+'</span></div><div class="line"><span>Adjusted coverage target</span><strong>'+money(c.safety.target)+'</strong></div><div class="line"><span>Actual projected coverage</span><strong>'+(!c.ready?'Complete forecasts and inventory':q===null?'Enter final bread quantity':money(c.stock+q*p[2]))+'</strong></div>'
+}
+function coverageText(value,base){
+ if(!valid(value))return 'Enter a valid nonnegative target.';
+ const extra=Math.max(0,Number(value)-base);
+ return 'Additional coverage: '+money(extra)+' · '+(base>0?(extra/base*100).toFixed(2)+'%':'N/A')+' · Adjusted target: '+money(base+extra)
+}
+function coveragePlanner(){
+ const s=schedule();if(!s.ok)return '';
+ const groups=[['Standard',sum(range(add(s.o,1),s.e))],['Bread',sum(range(s.o,s.e))]];
+ return '<section id="coveragePlanner"><h2>Forecast Coverage Planner</h2><p class="muted">Explore desired sales coverage without changing the original forecast.</p>'+groups.map(([label,base],i)=>{
+ const saved=state.coverageTargets?.[i],target=valid(saved)?Number(saved):base;
+ return '<article><h3>'+label+' forecast</h3><strong>'+money(base)+'</strong><label>Desired coverage ($)<input type="number" min="0" step="0.01" value="'+target+'" oninput="coveragePreview(this,'+base+','+i+')"></label><div id="coverage-preview-'+i+'" aria-live="polite">'+coverageText(target,base)+'</div></article>'
+ }).join('')+'<button onclick="resetCoverageTargets()">Reset desired coverage</button> <button onclick="go(\'Safety Stock\')">Configure Safety Stock</button></section>'
+}
+function coveragePreview(input,base,i){
+ const el=document.getElementById('coverage-preview-'+i);
+ if(valid(input.value)){(state.coverageTargets??={})[i]=Number(input.value);save()}
+ else if(input.value===''){delete (state.coverageTargets??={})[i];save()}
+ el.textContent=coverageText(input.value,base)
+}
+function resetCoverageTargets(){delete state.coverageTargets;save();render()}
+function bulkPlannerValue(){
+ const mode=document.getElementById('ss-bulk-mode').value;
+ const input=document.getElementById('ss-bulk-value');
+ if(mode==='target'){input.value='';input.placeholder='Use each product forecast planner target'}
+ else{input.placeholder='0';input.value='0'}
+}
+function safetyBulk(){
+ const scope=document.getElementById('ss-bulk-scope').value,mode=document.getElementById('ss-bulk-mode').value,value=document.getElementById('ss-bulk-value').value;
+ const selected=[...document.querySelectorAll('.ss-bulk-product:checked')].map(x=>Number(x.value));
+ if(!selected.length||(value!==''&&!valid(value))){alert('Select products and enter a nonnegative value.');return}
+ if(!confirm('Apply '+mode+' to '+selected.length+' selected products?'))return;
+ const s=safetyState();for(const i of selected){const n=defaults[i][0],previous=s[scope][n],values={...previous?.values};if(previous)values[previous.mode]=previous.value;const p=state.products[i],sc=schedule(),base=sc.ok?sum(range(p[4]?sc.o:add(sc.o,1),sc.e)):0;
+ const planned=state.coverageTargets?.[p[4]?1:0],next=mode==='target'&&value===''?(valid(planned)?Number(planned):base):Number(value);
+ values[mode]=next;s[scope][n]={mode,value:next,values};}
+ save();render()
+}
+function safetyBulkPage(){
+ return '<section><h2>Bulk configuration</h2><label>Apply to<select id="ss-bulk-scope"><option value="preferences">Permanent preferences</option><option value="overrides">Current order overrides</option></select></label><label>Method<select id="ss-bulk-mode" onchange="bulkPlannerValue()"><option value="off">Off</option><option value="fixed">Fixed Quantity (ordering units)</option><option value="percentage">Percentage</option><option value="target">Target Coverage ($)</option></select></label><label>Value<input id="ss-bulk-value" type="number" min="0" step="0.01" value="0"></label><p><button onclick="document.querySelectorAll(\'.ss-bulk-product\').forEach(x=>x.checked=true)">All</button> <button onclick="document.querySelectorAll(\'.ss-bulk-product\').forEach(x=>x.checked=Number(x.value)>=2)">Standard</button> <button onclick="document.querySelectorAll(\'.ss-bulk-product\').forEach(x=>x.checked=Number(x.value)<2)">Bread</button> <button onclick="document.querySelectorAll(\'.ss-bulk-product\').forEach(x=>x.checked=false)">Clear</button></p>'+defaults.map((p,i)=>'<label><input style="width:auto" class="ss-bulk-product" type="checkbox" value="'+i+'"> '+esc(p[0])+'</label>').join('')+'<button class="primary" onclick="safetyBulk()">Apply to selected products</button></section>'
+}
+let safetyFilter='all',safetyExpanded=null;
+function filterSafety(value){safetyFilter=value;document.querySelectorAll('.ss-product').forEach(el=>el.hidden=value!=='all'&&el.dataset[value]!=='true')}
+function expandSafety(open){safetyExpanded=open;document.querySelectorAll('.ss-product details').forEach(el=>el.open=open)}
+function safetyPage(){
+ const s=state.safety??{enabled:false,preferences:{},overrides:{}};
+ return '<section><h2>Safety Stock Manager</h2><label><input style="width:auto" type="checkbox" '+(s.enabled?'checked':'')+' onchange="safetyToggle(this.checked)"> Enable Safety Stock</label><p class="muted">Coverage is estimated sales yield, not purchase cost. Temporary overrides clear when starting a new order.</p><button onclick="resetSafetyScope(\'preferences\')">Reset all permanent preferences</button> <button onclick="resetSafetyScope(\'overrides\')">Clear all temporary overrides</button><label>Show products<select id="ss-filter" onchange="filterSafety(this.value)"><option value="all" '+(safetyFilter==='all'?'selected':'')+'>All products</option><option value="active" '+(safetyFilter==='active'?'selected':'')+'>Active Safety Stock</option><option value="override" '+(safetyFilter==='override'?'selected':'')+'>Temporary overrides</option></select></label><button onclick="expandSafety(true)">Expand all</button> <button onclick="expandSafety(false)">Collapse all</button></section>'+state.products.map(p=>{
+ const n=p[0],c=calc(p);
+ const active=s.enabled&&c.safety.extra>0,override=!!s.overrides[n];
+ return '<article class="ss-product" data-active="'+active+'" data-override="'+override+'" '+(safetyFilter!=='all'&&!(safetyFilter==='active'?active:override)?'hidden':'')+(active?' style="border-left:4px solid #b91c1c"':'')+'><h3>'+esc(n)+(active?' · Safety Stock active':'')+'</h3><small>'+money(p[2])+' per '+p[1]+' · '+(p[4]?'Bread':'Standard')+' forecast</small>'+['preferences','overrides'].map(scope=>{
+ const v=s[scope][n]??{mode:'off',value:0};
+ const id='ss-'+scope+'-'+defaults.findIndex(p=>p[0]===n);
+ return '<details '+((safetyExpanded??(scope==='preferences'||!!s.overrides[n]))?'open':'')+'><summary>'+(scope==='preferences'?'Permanent preference':'Current order override'+(s.overrides[n]?' (active)':''))+'</summary><label>Method<select id="'+id+'" onchange="safetyEdit(\''+n+'\',\''+scope+'\',this.value,null)">'+[['off','Off'],['fixed','Fixed Quantity'],['percentage','Percentage'],['target','Target Coverage']].map(([k,l])=>'<option value="'+k+'" '+(v.mode===k?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+(v.mode==='off'?'':'<label>'+(v.mode==='fixed'?'Additional '+plural(p[1],2):v.mode==='percentage'?'Additional percentage (%)':'Target coverage ($)')+'<input type="number" min="0" step="0.01" value="'+v.value+'" onchange="safetyEdit(\''+n+'\',\''+scope+'\',document.getElementById(\''+id+'\').value,this.value)"></label>')+(scope==='overrides'?'<button onclick="safetyClear(\''+n+'\')">Use permanent preference</button>':'')+'</details>'
+ }).join('')+safetyBreakdown(c,p)+'</article>'
+ }).join('')
+}
+
+let calendarMonth=today().slice(0,7)+'-01',calendarSelected=today();
+function calendarDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&iso(new Date(v+'T12:00:00'))===v}
+function calendarOverrides(){return Array.isArray(state.calendarOverrides)?state.calendarOverrides.filter(x=>x&&[x.original,x.o,x.d,x.e].every(calendarDate)&&x.o<=x.d&&x.d<=x.e&&range(x.o,x.e).length<=61):[]}
+function calendarCycles(first,last){
+ const overrides=calendarOverrides(),result=[];
+ for(let o=first;o<=last;o=add(o,1))for(const r of state.schedules)if(day(o)===r.o&&!overrides.some(x=>x.original===o)){
+ result.push(recurringCycle(o,r));
+ }
+ for(const x of overrides)if(x.o<=last&&x.e>=first)result.push({...x,mode:'custom'});
+ return result.sort((a,b)=>a.o.localeCompare(b.o));
+}
+function calendarSaveOverride(){
+ const original=document.getElementById('calOriginal').value,o=document.getElementById('calOrder').value,d=document.getElementById('calDelivery').value,e=document.getElementById('calEnd').value;
+ if(![original,o,d,e].every(calendarDate)||o>d||d>e||range(o,e).length>61||!state.schedules.some(r=>r.o===day(original))){alert('Choose a regular order date and valid replacement dates within 60 days.');return}
+ const others=calendarOverrides().filter(x=>x.original!==original);
+ if(others.some(x=>x.o===o||x.d===d)||calendarCycles(add(o,-7),add(d,7)).some(x=>x.mode!=='custom'&&x.o!==original&&(x.o===o||x.d===d))){alert('Conflicting holiday exception.');return}
+ state.calendarOverrides=[...others,{original,o,d,e}];save();render();
+}
+function calendarRemoveOverride(original){if(confirm('Remove this holiday exception?')){state.calendarOverrides=calendarOverrides().filter(x=>x.original!==original);save();render()}}
+function calendarMove(n){const d=new Date(calendarMonth+'T12:00:00');d.setMonth(d.getMonth()+n);calendarMonth=iso(d);calendarSelected=calendarMonth;render()}
+function calendarPick(d){calendarSelected=d;render()}
+function calendarToday(){calendarSelected=today();calendarMonth=today().slice(0,7)+'-01';render()}
+function calendarView(v){state.calendarView=v;save();render()}
+function calendarStart(o,mode,d,e){
+ if(!confirm('Switch the active order schedule? Existing forecasts, counts and final quantities will be retained. Review them before ordering.'))return;
+ Object.assign(state,{order:o,mode,delivery:d,end:e});save();go('Forecast');
+}
+function calendarPage(){
+ const first=calendarMonth,last=add(first,32);const end=last.slice(0,7)+'-01';
+ const days=range(first,add(end,-1)),cycles=calendarCycles(add(first,-14),add(end,14));
+ const current=schedule();
+ if(state.mode==='custom'&&current.ok&&!cycles.some(c=>c.o===current.o||c.d===current.d))cycles.push({...current,mode:'custom'});
+ const saved=records(), events=d=>[...cycles.filter(c=>c.o===d).map(c=>c.mode==='custom'?'Custom order':'Order'),...cycles.filter(c=>c.d===d).map(c=>'Delivery'),...(state.forecasts[d]?.status==='closed'?['Closed']:state.forecasts[d]?.status==='reduced'?['Reduced hours']:[]),...(saved.some(r=>r.order===d||r.delivery===d)?['Saved order']:[])];
+ const selected=cycles.filter(c=>c.o===calendarSelected||c.d===calendarSelected);
+ const upcoming=calendarCycles(today(),add(today(),21)).filter(c=>c.o>=today());
+ const no=upcoming.find(c=>c.o>=today()),nd=calendarCycles(add(today(),-7),add(today(),21)).filter(c=>c.d>=today()).sort((a,b)=>a.d.localeCompare(b.d))[0];
+ return `<section id="deliveryCalendar"><h2>Delivery Calendar</h2><p>Next scheduled order: ${no?nice(no.o):'None'}<br>Next scheduled delivery: ${nd?nice(nd.d):'None'}</p><div class="calControls"><button onclick="calendarMove(-1)" aria-label="Previous month">‹</button><strong>${new Date(first+'T12:00:00').toLocaleDateString('en-US',{month:'long',year:'numeric'})}</strong><button onclick="calendarMove(1)" aria-label="Next month">›</button></div><div class="grid"><button onclick="calendarToday()">Today</button><button onclick="calendarView('month')" aria-pressed="${state.calendarView!=='agenda'}">Calendar</button><button onclick="calendarView('agenda')" aria-pressed="${state.calendarView==='agenda'}">Agenda</button></div>${state.calendarView==='agenda'?days.filter(d=>events(d).length).map(d=>`<p><button onclick="calendarPick('${d}')">${nice(d)} · ${events(d).join(', ')}</button></p>`).join(''):`<div class="calGrid">${weekdays.map(w=>'<small>'+w.slice(0,3)+'</small>').join('')}${'<span></span>'.repeat(day(first))}${days.map(d=>`<button aria-label="${nice(d)} ${events(d).join(', ')}" aria-pressed="${d===calendarSelected}" class="${selected.some(c=>d>=add(c.o,1)&&d<=c.e)?'calCovered':''}" onclick="calendarPick('${d}')">${Number(d.slice(8))}<small>${events(d).map(e=>({Order:'O',Delivery:'D','Custom order':'H',Closed:'X','Reduced hours':'R','Saved order':'S'}[e])).join(' ')}</small></button>`).join('')}</div><small>O Order · D Delivery · H Custom · X Closed · R Reduced hours · S Saved · Shaded: standard consumption</small>`}
+ <details><summary>Holiday schedule exceptions</summary><label>Regular order being replaced<input id="calOriginal" type="date" value="${calendarSelected}"></label><label>Replacement order<input id="calOrder" type="date" value="${calendarSelected}"></label><label>Delivery<input id="calDelivery" type="date"></label><label>Consumption end<input id="calEnd" type="date"></label><button onclick="calendarSaveOverride()">Save exception</button>${calendarOverrides().map(x=>`<p>${nice(x.original)} → ${nice(x.o)} · Delivery ${nice(x.d)} <button onclick="calendarRemoveOverride('${x.original}')">Remove</button></p>`).join('')}</details><h3>${nice(calendarSelected)}</h3><p>${events(calendarSelected).join(' · ')||'No scheduled event'}</p>${selected.map(c=>`<article><strong>${c.mode==='custom'?'Custom':'Recurring'} order</strong><p>Order: ${nice(c.o)}<br>Delivery: ${nice(c.d)}<br>Standard consumption: ${nice(add(c.o,1))} – ${nice(c.e)}<br>Bread consumption: ${nice(c.o)} – ${nice(c.e)}</p><button onclick="calendarStart('${c.o}','${esc(c.mode)}','${c.d}','${c.e}')">Start order</button></article>`).join('')}${saved.filter(r=>r.order===calendarSelected||r.delivery===calendarSelected).map(r=>`<details><summary>Saved order ${esc(r.order)} · ${esc(r.savedAt)}</summary>${detail(r)}</details>`).join('')}</section>`;
+}
+
+const orderNavIcons={"Order":"<svg class=\"nav-icon\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 3h2l2.5 12h12l3-9H5\"/><circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/></svg>","Calendar":"<svg class=\"nav-icon\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-14 4h2m4 0h2m-8 4h2\"/></svg>","Order History":"<svg class=\"nav-icon\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2\"/></svg>","Settings":"<svg class=\"nav-icon\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2\"/><circle cx=\"12\" cy=\"12\" r=\"7\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>"};
+let lastOrderStep='Forecast';
+function renderNavigation(){
+ const steps=['Forecast','Inventory','Summary'],tabs=['Order','Calendar','Order History','Settings'],isOrder=steps.includes(tab),sub=document.getElementById('orderSteps'),bottom=document.getElementById('bottomNav');
+ if(isOrder)lastOrderStep=tab;
+ if(!sub.children.length)sub.innerHTML=steps.map(t=>`<button data-step="${t}" onclick="go('${t}')">${t}</button>`).join('');
+ if(!bottom.children.length)bottom.innerHTML=tabs.map(t=>`<button data-page="${t}" aria-label="${t}" onclick="go(${t==='Order'?'lastOrderStep':"'"+t+"'"})">${orderNavIcons[t]}<span>${t==='Order History'?'History':t}</span></button>`).join('');
+ sub.hidden=!isOrder;
+ for(const b of sub.children){const active=b.dataset.step===tab;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))}
+ for(const b of bottom.children){const active=b.dataset.page==='Order'?isOrder:b.dataset.page===tab;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+}
+function render(){document.body.classList.toggle('dark',state.dark);updateThemeButton();renderNavigation();let s=schedule(),out='';
+if(tab==='Forecast'){out=`<section><h2>Order schedule</h2><label>Schedule<select onchange="changeMode(this.value)">${scheduleOptions()}<option value="custom" ${state.mode==='custom'?'selected':''}>Custom / holiday</option></select></label><label>Order placement date<input type="date" value="${esc(s.o)}" onchange="dateChange(this.value)"></label><p><button onclick="resetScheduleDate()">Reset to current date</button></p>${state.mode==='custom'?`<label>Delivery date<input type="date" value="${esc(s.d)}" onchange="set('delivery',this.value)"></label><label>Last consumption date (inclusive)<input type="date" value="${esc(s.e)}" onchange="set('end',this.value)"></label>`:''}${s.ok?`<div class="line"><span>Delivery</span><strong>${nice(s.d)}</strong></div><div class="line"><span>Standard consumption</span><span>${nice(add(s.o,1))} – ${nice(s.e)}</span></div><div class="line"><span>Bread consumption</span><span>${nice(s.o)} – ${nice(s.e)}</span></div><small>Standard products exclude order-day prep. Bread includes order day. Closed days contribute $0.</small>`:'<p class="warn">Enter valid dates in chronological order, within 60 days.</p>'}</section>`}
+if(tab==='Forecast'){out+='<section><h2>Daily sales forecasts</h2><p class="muted">Saved by date. Reduced hours require your adjusted forecast.</p><button onclick="resetForecasts()">Reset Forecasts</button>';if(s.ok){for(let d of range(s.o,s.e)){let f=state.forecasts[d]||{};out+=`<article><strong>${nice(d)}</strong><div class="grid"><label>Operating status<select tabindex="-1" onchange="updateForecast('${d}','status',this.value)">${['normal','reduced','closed'].map(v=>`<option value="${v}" ${(f.status||'normal')===v?'selected':''}>${{normal:'Normal hours',reduced:'Reduced hours',closed:'Closed'}[v]}</option>`).join('')}</select></label><label>Sales ($)${f.status==='closed'?'<input disabled value="0">':forecastInput(d,f.sales)}</label></div></article>`}out+=`<p>Standard forecast: <strong id="standardForecast">${money(sum(range(add(s.o,1),s.e)))}</strong><br>Bread forecast: <strong id="breadForecast">${money(sum(range(s.o,s.e)))}</strong></p><button class="primary" onclick="go('Inventory')">Enter inventory</button>`}else out+='<p class="warn">Set a valid schedule first.</p>';out+='</section>'+coveragePlanner()}
+if(tab==='Inventory'){out='<section><h2>Unprepped inventory</h2><p class="muted">Blank inventory fields count as zero. Use Next to move through fields. For bread, count all on-hand bread; for other products, exclude today’s prep. Do not count loose units twice.</p><button onclick="newOrder()">Clear counts / new order</button></section>';for(let p of state.products){let [n,u,y,fields,b]=p,c=calc(p);out+=`<article><h3>${esc(n)}</h3>${inventoryFields(p)}<div class="inventory-result">${inventoryResult(c,u,b)}</div></article>`}out+='<button class="primary" onclick="go(\'Summary\')">View order summary</button>'}
+if(tab==='Summary'){out='<section><h2>Order summary</h2><p class="muted">Whole purchasing units for CrunchTime. Bread suggestions are not rounded to whole boxes.</p>';for(let p of state.products){let [n,u,y,f,b]=p,c=calc(p);out+=`<article><h3>${esc(n)}</h3>${c.ready?`<div class="line"><span>Calculated ${plural(u,2)}</span><strong>${c.exact.toFixed(2)}</strong></div>${b?`<label>Final order (whole boxes)${input(state.final[n],`finalQty('${n}',this.value)`)}</label>`:`<div class="result">${c.qty} ${plural(u,c.qty)}</div>`}${state.safety?.enabled?`<details><summary>Safety Stock coverage</summary>${safetyBreakdown(c,p)}</details>`:''}${c.short>0?`<p class="warn">Potential ${b?'pre-thaw':'pre-delivery'} shortage: ${money(c.short)}. Incoming stock cannot cover earlier demand.</p>`:''}`:`<p class="warn">${!s.ok?'Invalid schedule. ':''}${!c.counted?'Inventory incomplete or invalid. ':''}${c.missing.length?'Missing forecasts: '+c.missing.map(nice).join(', '):''}</p>`}</article>`}out+=`<button class="primary" onclick="copyOrder()">Copy completed order</button> <button onclick="copyOrder(false,true)">Save completed order</button><div id="copyStatus" aria-live="polite"></div></section>`}
+
+if(tab==='Calendar')out=calendarPage();
+if(tab==='Order History')out=historyPage();
+if(tab==='Settings'){let yields='<p class="muted">Yields are independently editable to preserve the verified sheet values. For single-unit inventory matching the order unit, changing either yield updates both; pickle case yield is four times jar yield.</p>';state.products.forEach((p,i)=>{yields+=`<article><h3>${esc(p[0])}</h3><div class="grid"><label>Order yield ($/${p[1]})${input(p[2],`yieldEdit(${i},-1,this.value)`,'0.01')}</label>${p[3].map((f,j)=>`<label>${esc(f[0])} yield ($)${input(f[1],`yieldEdit(${i},${j},this.value)`,'0.01')}</label>`).join('')}</div><button ${i===0?'disabled':''} onclick="move(${i},-1)">↑ Move up</button> <button ${i===state.products.length-1?'disabled':''} onclick="move(${i},1)">↓ Move down</button></article>`});yields+='<button onclick="resetSettings()">Restore default yields and order</button>';out='<section><h2>Settings</h2><p class="muted">Manage your store configuration and preferences.</p></section>'+settingsPanel('schedules','Recurring Store Schedules','Order and delivery days',scheduleSettings())+settingsPanel('yields','Dollar Yields','Manage product yields and order',yields)+settingsPanel('safety','Safety Stock',state.safety?.enabled?'Enabled · Coverage preferences and overrides':'Disabled · Coverage preferences and overrides',safetyBulkPage()+safetyPage())+settingsPanel('backup','Backup & Restore','Export and restore saved application data','<p><button onclick="backup()">Export backup</button> <button onclick="document.getElementById(\'restore\').click()">Import backup</button><input class="hidden" id="restore" type="file" accept=".json" onchange="restore(this.files[0])"></p>')}
+document.getElementById('app').innerHTML=out+(!storageOK?'<p class="warn">Local saving failed. Export a backup.</p>':'')}
+function yieldEdit(i,j,v){if(!valid(v)||Number(v)<=0){alert('Yield must be positive.');render();return}let p=state.products[i],n=Number(v);if(j===-1)p[2]=n;else p[3][j][1]=n;if(p[0]==='Pickles'){if(j===-1)p[3][0][1]=n/4;else p[2]=n*4}else if(p[3][0][0].toLowerCase()===p[1]+'s'){if(j===-1)p[3][0][1]=n;else if(j===0)p[2]=n}save();render()}
+function move(i,d){let j=i+d;if(j<0||j>=state.products.length)return;[state.products[i],state.products[j]]=[state.products[j],state.products[i]];save();render()}
+function resetSettings(){if(confirm('Restore original yields and product order?')){state.products=clone(defaults);save();render()}}
+function resetForecasts(){if(confirm("Clear ALL saved sales forecasts and operating statuses, including dates outside this order? Inventory and settings will be kept.")){state.forecasts={};save();render()}}
+function newOrder(){if(confirm('Clear all inventory counts and final bread quantities? Forecasts and permanent settings are kept. Temporary safety stock overrides are cleared.')){state.counts={};state.final={};delete state.coverageTargets;if(state.safety)state.safety.overrides={};save();render()}}
+function reviewSkipped(){let first=skippedProducts()[0];go('Inventory');let card=[...document.querySelectorAll('article')].find(a=>a.querySelector('h3')?.textContent===first);if(card){card.scrollIntoView({block:'center'});card.querySelector('input')?.focus({preventScroll:true})}}
+function skippedProducts(){return state.products.filter(([n,u,y,fields])=>fields.every((f,i)=>{let v=state.counts[n]?.[i];return v==null||v===''})).map(p=>p[0])}
+function copyOrder(confirmed=false,saving=false){
+  const status=document.getElementById('copyStatus'), lines=[];
+  for(const p of state.products){
+    const c=calc(p), v=p[4]?state.final[p[0]]:c.qty;
+    if(!c.ready||!valid(v)||!Number.isInteger(Number(v))){
+      status.textContent='Complete all forecasts, counts and whole-box bread decisions first.';
+      return;
+    }
+    lines.push(`${p[0]}: ${v} ${plural(p[1],v)}`);
+  }
+  const skipped=skippedProducts();
+  if(skipped.length&&!confirmed){
+    status.innerHTML=`<div class="warn" role="alert">Uncounted inventory</div>
+      <p>No inventory count was entered for:</p><ul>${skipped.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+      <p>Treat these products as zero inventory and continue?</p>
+      <div class="grid"><button class="primary" onclick="copyOrder(true,${saving})">Treat as zero &amp; ${saving?'save':'copy'}</button>
+      <button onclick="reviewSkipped()">Review inventory</button></div>`;
+    status.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if(saving)return saveRecord(status);
+  return writeOrder(`Order ${schedule().o} | Delivery ${schedule().d}\n`+lines.join('\n'),'copyStatus');
+}
+async function writeOrder(text,id){
+  const status=document.getElementById(id);
+  try{await navigator.clipboard.writeText(text);status.textContent='Copied.'}
+  catch{const a=document.createElement('textarea');a.readOnly=true;a.value=text;status.replaceChildren(a);a.select()}
+}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...state,history:records()},null,2)],{type:'application/json'}));a.download='five-guys-order-backup.json';a.click();URL.revokeObjectURL(a.href)}
+// Order History v1. Only the active consumption window belongs in a shared file.
+const historyFormat='fg-order-history-v1';
+const records=()=>state.history??[];
+const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const validDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&add(x,0)===x;
+const numeric=x=>typeof x==='number'&&Number.isFinite(x);
+const entry=x=>numeric(x)||typeof x==='string'&&(x===''||/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(x)&&Number.isFinite(+x));
+function check(ok){if(!ok)throw Error('Invalid order data')}
+function validateInputs(v){
+  if(v.safety!==undefined){
+    check(isMap(v.safety)&&typeof v.safety.enabled==='boolean');
+    for(const k of ['preferences','overrides'])check(isMap(v.safety[k])&&Object.entries(v.safety[k]).every(([n,c])=>defaults.some(p=>p[0]===n)&&isMap(c)&&['off','fixed','percentage','target'].includes(c.mode)&&numeric(c.value)&&c.value>=0&&(c.values===undefined||isMap(c.values)&&Object.entries(c.values).every(([m,v])=>['off','fixed','percentage','target'].includes(m)&&numeric(v)&&v>=0))));
+  }
+  if(v.partialCases!==undefined){
+    check(isMap(v.partialCases)&&Object.entries(v.partialCases).every(([name,value])=>
+      Object.hasOwn(packSizes,name)&&value===true));
+  }
+  check(validSchedules(v.schedules)&&v.schedules.every(s=>Object.keys(s).length===3));
+  check(v.mode==='custom'||v.schedules.some(s=>s.id===v.mode));
+  check(validDate(v.order)&&[v.delivery,v.end].every(x=>x===''||validDate(x)));
+  check(Array.isArray(v.products)&&v.products.length===defaults.length);
+  for(const [name,unit,,fields,bread] of defaults){
+    const p=v.products.find(x=>x[0]===name);
+    check(Array.isArray(p)&&p.length===5&&p[1]===unit&&numeric(p[2])&&p[2]>0&&p[4]===bread);
+    check(Array.isArray(p[3])&&p[3].length===fields.length&&p[3].every((f,i)=>
+      Array.isArray(f)&&f.length===2&&f[0]===fields[i][0]&&numeric(f[1])&&f[1]>0));
+  }
+  check(isMap(v.forecasts)&&isMap(v.counts)&&isMap(v.final));
+  for(const [date,f] of Object.entries(v.forecasts)){
+    check(validDate(date)&&isMap(f)&&Object.keys(f).every(k=>['sales','status'].includes(k)));
+    check(f.sales===undefined||entry(f.sales));
+    check(f.status===undefined||['normal','closed','reduced'].includes(f.status));
+  }
+  for(const [name,fields] of Object.entries(v.counts)){
+    const p=defaults.find(x=>x[0]===name);
+    check(p&&isMap(fields)&&Object.entries(fields).every(([i,x])=>p[3].some((_,j)=>String(j)===i)&&entry(x)));
+  }
+  for(const [name,x] of Object.entries(v.final))check(defaults.some(p=>p[0]===name&&p[4])&&entry(x));
+}
+function snapshot(savedAt=new Date().toISOString()){
+  const {o,d,e,ok}=schedule();
+  check(ok);
+  const {products,schedules,mode,counts,final}=state;
+  const forecasts=Object.fromEntries(range(o,e).map(date=>[date,state.forecasts[date]]));
+  const items=products.map(p=>{
+    const c=calc(p), quantity=p[4]?Number(final[p[0]]):c.qty;
+    check(c.ready&&(!p[4]||valid(final[p[0]]))&&Number.isInteger(quantity));
+    check([c.exact,c.stock,c.demand,c.short].every(numeric));
+    return {name:p[0],dates:c.dates,stock:c.stock,demand:c.demand,short:c.short,
+      suggested:p[4]?c.exact:c.qty,exact:c.exact,quantity};
+  });
+  const record={savedAt,order:o,delivery:d,end:e,mode,schedules,products,counts,final,forecasts,items,skipped:skippedProducts()};
+  if(replayingHistory){if(state.partialCases)record.partialCases=state.partialCases;}else record.partialCases=Object.fromEntries(Object.keys(packSizes).map(name=>[name,true]));
+  if(state.safety!==undefined)record.safety=clone(state.safety);
+  validateInputs(record);
+  return clone(record);
+}
+// Object key order and file timestamps do not define a new order.
+function canonical(value){
+  return JSON.stringify(value,(_,x)=>isMap(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+}
+function identity({savedAt,...record}){
+  const {counts,products,final,forecasts}=record;
+  const number=x=>x==null||x===''?null:Number(x);
+  return canonical({...record,
+    counts:products.map(([n,,,fields])=>fields.map((_,i)=>number(counts[n]?.[i]))),
+    final:products.filter(p=>p[4]).map(p=>Number(final[p[0]])),
+    forecasts:Object.fromEntries(Object.entries(forecasts).map(([d,f])=>[d,[f.status||'normal',number(f.sales)]]))});
+}
+function validateRecord(r){
+  validateInputs(r);
+  check(typeof r.savedAt==='string'&&new Date(r.savedAt).toISOString()===r.savedAt);
+  // Synchronous replay against detached inputs catches inconsistent quantities and dates.
+  const active=state;
+  try{
+    state=r;replayingHistory=true;
+    check(canonical(snapshot(r.savedAt))===canonical(r));
+  }finally{state=active;replayingHistory=false}
+}
+function mergeHistory(existing,incoming){
+  check(Array.isArray(incoming));
+  const merged=[...existing], keys=new Set(existing.map(identity));
+  for(const r of incoming){
+    validateRecord(r);
+    const key=identity(r);
+    if(!keys.has(key)){keys.add(key);merged.push(clone(r))}
+  }
+  return merged;
+}
+function freezeHistory(value){
+  if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+    Object.values(value).forEach(freezeHistory);
+    Object.freeze(value);
+  }
+}
+delete state.partialCases;
+freezeHistory(state.history);
+// Commit only after a successful single-key write, including on quota errors.
+async function commitData(next,migration=false){
+  freezeHistory(next.history);
+  try{await suiteStorage.durable('fg-order-v1',JSON.stringify(next),migration)}
+  catch{alert('Storage full or unavailable. No changes saved. Export a backup.');return false}
+  state=next;
+  storageOK=true;
+  return true;
+}
+async function saveRecord(status){
+  let r;
+  try{r=snapshot()}catch{status.textContent='Check order dates, quantities and yields.';return}
+  const all=records(), key=identity(r);
+  if(all.some(x=>identity(x)===key)){status.textContent='This order is already saved.';return}
+  if(all.some(x=>x.order===r.order)&&!confirm('Save a revision for '+r.order+'? The original will be kept.'))return;
+  if(await commitData({...state,history:[...all,r]})){resetFilters();status.textContent='Saved to Order History.'}
+}
+async function deleteRecord(i){
+  if(!confirm('Delete this saved order for '+records()[i].order+'? This cannot be undone.'))return;
+  if(await commitData({...state,history:records().filter((_,j)=>j!==i)})){chosen=[];render()}
+}
+async function importHistory(file){
+  if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    check(isMap(data)&&data.format===historyFormat&&Object.keys(data).length===2);
+    const history=mergeHistory(records(),data.orders);
+    const added=history.length-records().length;
+    if(added&&!await commitData({...state,history}))return;
+    resetFilters();
+    render();
+    alert(added+' added, '+(data.orders.length-added)+' duplicates skipped.');
+  }catch{alert('Invalid history file. No orders imported.')}
+}
+async function restore(file){
+  if(!file)return;
+  try{
+    const v=JSON.parse(await file.text());
+    check(isMap(v)&&Object.keys(v).every(k=>['schedules','products','mode','order','delivery','end','forecasts','counts','final','dark','history','partialCases','safety','coverageTargets','calendarView','calendarOverrides'].includes(k)));
+    if(v.schedules===undefined)v.schedules=clone(defaultSchedules);
+    if(v.coverageTargets!==undefined)check(isMap(v.coverageTargets)&&Object.entries(v.coverageTargets).every(([k,x])=>['0','1'].includes(k)&&numeric(x)&&x>=0));
+    if(v.calendarView!==undefined)check(['month','agenda'].includes(v.calendarView));
+    if(v.calendarOverrides!==undefined){
+      check(Array.isArray(v.calendarOverrides)&&v.calendarOverrides.every(x=>x&&[x.original,x.o,x.d,x.e].every(calendarDate)&&x.o<=x.d&&x.d<=x.e&&range(x.o,x.e).length<=61));
+      for(const k of ['original','o','d'])check(new Set(v.calendarOverrides.map(x=>x[k])).size===v.calendarOverrides.length);
+    }
+    validateInputs(v);
+    check(typeof v.dark==='boolean');
+    const hasHistory=v.history!==undefined;
+    v.history=hasHistory?mergeHistory([],v.history):records();
+    delete v.partialCases;
+    if(confirm('Replace saved app data with this backup? '+(hasHistory?'History will be replaced.':'Existing history will be kept.'))&&await commitData(v,true)){
+      draftSchedules=null;resetFilters();render();
+    }
+  }catch{alert('Invalid backup file.')}
+}
+let filters={from:'',to:'',search:''}, chosen=[];
+function resetFilters(){filters={from:'',to:'',search:''};chosen=[]}
+function matching(){
+  const {from,to,search}=filters;
+  return records().map((r,i)=>({r,i})).filter(({r})=>
+    (!from||r.order>=from)&&(!to||r.order<=to)&&
+    [r.order,r.delivery,nice(r.order),nice(r.delivery)].some(s=>s.toLowerCase().includes(search.trim().toLowerCase())))
+    .sort((a,b)=>b.r.order.localeCompare(a.r.order)||b.r.savedAt.localeCompare(a.r.savedAt));
+}
+function downloadHistory(csv){
+  const orders=matching().map(x=>x.r);
+  if(!orders.length)return;
+  const data=csv?csvReport(orders):JSON.stringify({format:historyFormat,orders},null,2);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data],{type:csv?'text/csv;charset=utf-8':'application/json'}));
+  a.download='order-history-'+orders.at(-1).order+'-to-'+orders[0].order+(csv?'.csv':'.json');
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function forecastLabel(date,f){
+  return date+' '+(f.status||'normal')+' '+(f.status==='closed'?'$0':money(Number(f.sales)));
+}
+function scheduleLabel(r){
+  return r.schedules.map(s=>(s.id===r.mode?'Active ':'')+weekdays[s.o]+' → '+weekdays[s.d]).join(', ');
+}
+function countYield(r,name,fields,index){
+  return index===1&&partial(name,r)?fields[0][1]/packSizes[name]:fields[index][1];
+}
+function equivalent(r,name){
+  const counts=r.counts[name];
+  return Number(counts?.[0]||0)+Number(counts?.[1]||0)/packSizes[name];
+}
+function historicalCoverage(r,c,y){
+ const config=r.safety?.overrides?.[c.name]??r.safety?.preferences?.[c.name]??{mode:'off',value:0};
+ const s=safetyCoverage(c.demand,y,c.stock,config,r.safety?.enabled===true);
+ return {...s,value:s.mode==='off'?0:config.value,projected:c.stock+c.quantity*y};
+}
+function csvReport(orders){
+  const rows=[['Order','Delivery','Saved UTC','Mode','Schedules','Product','Unit','Consumption start','Through',
+    'Order yield USD','Count unit','Count','Count yield USD','Second unit','Second count','Second yield USD','Skipped','Stock USD','Forecast USD','Shortage USD','Exact','Suggested','Final','Daily forecasts','Counting mode','Case equivalent','Safety stock method','Safety stock value','Additional coverage USD','Adjusted target USD','Reserve units','Reserve percent','Projected coverage USD']];
+  for(const r of orders){
+    const daily=Object.entries(r.forecasts).map(([d,f])=>forecastLabel(d,f)).join(' | ');
+    r.products.forEach(([name,unit,y,fields],i)=>{
+      const c=r.items[i];
+      // One product per row so spreadsheet totals cannot double-count multi-unit inventory.
+      const counts=fields.flatMap(([label],j)=>[label,r.counts[name]?.[j]??'',countYield(r,name,fields,j)]);
+      if(fields.length===1)counts.push('','','');
+      rows.push([r.order,r.delivery,r.savedAt,r.mode,scheduleLabel(r),name,unit,c.dates[0],r.end,
+        y,...counts,r.skipped.includes(name)?'Yes':'No',c.stock,c.demand,c.short,c.exact,c.suggested,c.quantity,daily,
+        packSizes[name]?(partial(name,r)?'Partial cases':'Full cases'):'',
+        partial(name,r)&&!r.skipped.includes(name)?equivalent(r,name):'',...(()=>{const s=historicalCoverage(r,c,y);return [s.mode,s.value,s.extra,s.target,s.reserveUnits,s.percent??'',s.projected]})()]);
+    });
+  }
+  const cell=x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
+  return '\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+function copyRecord(i){
+  const r=records()[i];
+  const lines=r.items.map(({name,quantity},j)=>name+': '+quantity+' '+plural(r.products[j][1],quantity));
+  return writeOrder('Order '+r.order+' | Delivery '+r.delivery+'\n'+lines.join('\n'),'copied'+i);
+}
+function detail(r){
+  return `<p>Consumption ends ${r.end} · ${esc(r.mode)}<br>${esc(scheduleLabel(r))}</p>
+    <h3>Daily forecasts</h3>${Object.entries(r.forecasts).map(([d,f])=>esc(forecastLabel(d,f))).join('<br>')}
+    ${r.skipped.length?'<p class="warn">Uncounted, treated as zero — '+esc(r.skipped.join(', '))+'</p>':''}
+    ${r.products.map(([n,u,y,fields,b],j)=>{
+      const c=r.items[j];
+      return `<div class="historyItem"><div class="line"><b>${esc(n)}</b><strong>${c.quantity} ${plural(u,c.quantity)}</strong></div>
+        Suggested ${b?c.suggested.toFixed(2):c.suggested} · ${money(y)} per ${u}<br>
+        ${fields.map(([label],k)=>esc(label)+' '+(esc(r.counts[n]?.[k])||'blank')+' ('+money(countYield(r,n,fields,k))+' each)').join(' · ')}<br>
+        ${partial(n,r)?'Partial cases · '+packSizes[n]+' '+fields[1][0].toLowerCase()+' per case'+(r.skipped.includes(n)?'':' · '+equivalent(r,n)+' cases on hand')+'<br>':''}
+        <small>${c.dates[0]} – ${r.end} · Demand ${money(c.demand)} · On hand ${money(c.stock)}</small>
+        ${r.safety?(()=>{const s=historicalCoverage(r,c,y);return '<div>Safety Stock: '+esc(s.mode)+' · '+s.value+' · Additional coverage '+money(s.extra)+' · Target '+money(s.target)+' · Projected '+money(s.projected)+'</div>'})():''}
+        ${c.short?'<div class="warn">Potential '+(b?'pre-thaw':'pre-delivery')+' shortage '+money(c.short)+'</div>':''}</div>`;
+    }).join('')}`;
+}
+function compareOrders(){
+  if(chosen.length!==2)return '<p>Select two orders to compare final quantities. '+chosen.length+' selected.</p>';
+  const [a,b]=chosen.map(i=>records()[i]);
+  return `<h3>Final quantities</h3><p>A · #${chosen[0]+1} · ${a.order} · ${new Date(a.savedAt).toLocaleString()}<br>B · #${chosen[1]+1} · ${b.order} · ${new Date(b.savedAt).toLocaleString()}</p>
+    <table><thead><tr><th>Product</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody>
+    ${a.items.map(({name,quantity},j)=>{
+      const other=b.items.find(x=>x.name===name).quantity, delta=other-quantity;
+      return `<tr><td>${esc(name)} (${a.products[j][1]})</td><td>${quantity}</td><td>${other}</td><td>${delta>0?'+':''}${delta}</td></tr>`;
+    }).join('')}</tbody></table>`+(a.safety||b.safety?'<h3>Sales coverage comparison</h3>'+a.items.map(c=>{const d=b.items.find(x=>x.name===c.name),x=historicalCoverage(a,c,a.products.find(p=>p[0]===c.name)[2]),y=historicalCoverage(b,d,b.products.find(p=>p[0]===c.name)[2]);return '<p>'+esc(c.name)+' · Target A '+money(x.target)+' / B '+money(y.target)+' · Projected A '+money(x.projected)+' / B '+money(y.projected)+'</p>'}).join(''):'');
+}
+function toggleCompare(i,on){
+  chosen=on?[...chosen,i]:chosen.filter(j=>j!==i);
+  document.querySelectorAll('.compareCheck').forEach(el=>el.disabled=!el.checked&&chosen.length===2);
+  document.getElementById('comparison').innerHTML=compareOrders();
+}
+function historyResults(){
+  const list=matching();
+  if(filters.from&&filters.to&&filters.from>filters.to)return '<p class="warn">Start date must precede or equal end date.</p>';
+  if(!list.length)return records().length?'<p>No matching orders.</p>':'<p>Save a completed order from Summary to see it here.</p>';
+  return `<p>${list.length} saved order(s) · All matching orders included in exports</p>
+    <div class="grid noPrint"><button onclick="downloadHistory(false)">Export JSON</button>
+    <button onclick="downloadHistory(true)">Export CSV</button><button onclick="window.print()">Print / Save PDF</button></div>
+    <div id="comparison" class="noPrint" aria-live="polite">${compareOrders()}</div>
+    ${list.map(({r,i})=>`<article class="record">
+      <h3>Order ${r.order}</h3>Delivery ${r.delivery}<br><small>Saved ${new Date(r.savedAt).toLocaleString()} · #${i+1}</small>
+      <div class="grid noPrint"><label><input type="checkbox" class="compareCheck" onchange="toggleCompare(${i},this.checked)"> Compare</label>
+      <button onclick="copyRecord(${i})">Copy order</button><button onclick="deleteRecord(${i})">Delete</button></div>
+      <div id="copied${i}" class="noPrint" role="status"></div>
+      <button class="noPrint" aria-expanded="false" onclick="toggleDetail(this)">View order</button>
+      <div class="recordDetail hidden">${detail(r)}</div></article>`).join('')}`;
+}
+function toggleDetail(button){
+  const hidden=button.nextElementSibling.classList.toggle('hidden');
+  button.setAttribute('aria-expanded',String(!hidden));
+  button.textContent=hidden?'View order':'Hide order';
+}
+function filterHistory(key,value){
+  filters[key]=value;
+  chosen=[];
+  document.getElementById('historyResults').innerHTML=historyResults();
+}
+function historyPage(){
+  chosen=[];
+  return `<section id="orderHistory"><h2>Order History</h2>
+    <div class="noPrint"><p>Read-only snapshots on this device. Import a shared JSON file to add orders without changing your current order.</p>
+    <button onclick="document.getElementById('historyFile').click()">Import history</button>
+    <input class="hidden" type="file" id="historyFile" accept=".json" onchange="importHistory(this.files[0]);this.value=''">
+    <label>Search order or delivery date<input type="search" value="${esc(filters.search)}" placeholder="2026-12 or Dec 15" oninput="filterHistory('search',this.value)"></label>
+    <div class="grid"><label>Order date from<input type="date" value="${filters.from}" oninput="filterHistory('from',this.value)"></label>
+    <label>Order date through<input type="date" value="${filters.to}" oninput="filterHistory('to',this.value)"></label></div>
+    <button onclick="resetFilters();render()">Clear filters</button></div>
+    <div id="historyResults">${historyResults()}</div></section>`;
+}
+const buildCommit=document.getElementById('buildCommit'),buildTime=document.getElementById('buildTime');if(!/^[a-f0-9]{40}$/.test(buildCommit.textContent)){buildCommit.textContent='Unstamped source';buildTime.textContent='Not a verified deployment'}else{buildCommit.title=buildCommit.textContent;buildCommit.textContent=buildCommit.textContent.slice(0,12)}
+function updateKeyboardNav(){const v=window.visualViewport,e=document.activeElement;document.body.classList.toggle('keyboard-entry',!!(v&&v.scale<=1.05&&innerHeight-v.height>100&&e?.matches('input:not([type=checkbox]):not([type=radio]),textarea')))}for(const ev of ['focusin','focusout'])document.addEventListener(ev,()=>requestAnimationFrame(updateKeyboardNav));window.visualViewport?.addEventListener('resize',updateKeyboardNav);window.addEventListener('resize',updateKeyboardNav);
+save();render();
+window.suiteModuleReady=true;

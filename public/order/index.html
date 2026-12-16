@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#c41e32"><link rel="manifest" href="../manifest.json"><link rel="apple-touch-icon" sizes="180x180" href="../icon-192.png"><link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png"><title>Five Guys Master Order Calculator</title><style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui;background:var(--bg);color:var(--fg);--bg:#f3f3f3;--fg:#222;--card:white;--line:#ccc;--muted:#666}body.dark{--bg:#151515;--fg:#eee;--card:#242424;--line:#555;--muted:#bbb;color-scheme:dark}header{background:#c8102e;color:white;padding:22px;text-align:center}h1{margin:0;font-size:32px}main{max-width:850px;margin:auto;padding:12px}section,article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px;margin:10px 0}h2,h3{margin:0 0 12px}label{display:block;font-size:14px;margin:8px 0}input,select,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:7px;max-width:100%;color:var(--fg);background:var(--card)}input,select{width:100%}button{cursor:pointer;font-weight:600}button.primary{background:#c8102e;color:white;border:0}nav,.grid{display:flex;gap:8px;flex-wrap:wrap}nav button{flex:1}nav .active{background:#c8102e;color:white}.grid>label{flex:1;min-width:120px}.muted,small{color:var(--muted)}.warn{color:#b65a00;font-weight:600}.dark .warn{color:#ffb66b}.result{font-size:22px;font-weight:750}.line{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.line span:last-child{text-align:right}details{margin:10px 0}summary{cursor:pointer;font-weight:bold}button:disabled{opacity:.5}footer{text-align:center;padding:20px;color:var(--muted)}.hidden{display:none}input[type=date]{min-width:0}
+#orderHistory{overflow-wrap:anywhere}
+#orderHistory .grid{margin:12px 0;align-items:center}
+.compareCheck{width:auto;accent-color:#c8102e}
+#comparison{margin-top:16px;overflow:auto}
+#comparison table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#comparison :is(td,th){text-align:right;padding:7px 2px;border-bottom:1px solid var(--line)}
+#comparison :first-child:is(td,th){text-align:left}
+.recordDetail{margin-top:12px}
+.historyItem{margin-bottom:8px}
+textarea{width:100%;min-height:12em}
+@media(max-width:480px){#orderHistory,.record{padding:10px}#comparison{font-size:14px}}
+@media print{
+  body:has(#orderHistory){--bg:white;--card:white;--fg:black;--muted:#333;color-scheme:light;font-size:10pt}
+  body:has(#orderHistory) :is(header,nav,footer,.noPrint,main>section){display:none}
+  #orderHistory,.record{padding:0;border:0}
+  .record+.record{break-before:page}
+  .recordDetail.hidden{display:block}
+  .historyItem{break-inside:avoid}
+}
+header{text-align:left;padding:16px;background:#b5121b}.header-inner{max-width:850px;margin:auto}.header-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}.header-row h1{font-size:clamp(18px,4vw,24px)}.header-row small{color:white}.header-row>div{flex:1;min-width:0}#themeToggle{background:transparent;color:white;border:0;font-size:25px;min-width:44px;min-height:44px;padding:4px}header nav{gap:5px}header nav button{flex:0 1 auto;background:#920e15;color:white;border:0;font-size:14px;padding:10px}header nav .active{background:white;color:#b5121b}.settings-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;border:0;padding:6px;background:transparent}.settings-toggle small{display:block;font-weight:400;margin-top:4px}.settings-toggle[aria-expanded=true] .chevron{transform:rotate(180deg)}.settings-panel>div:not([hidden]){border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.settings-panel>div>section{border:0;padding:0}.settings-panel{scroll-margin-top:12px}[hidden]{display:none!important}
+.calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:12px 0}.calGrid button{min-width:0;min-height:44px;padding:3px;font-size:14px}.calGrid small{display:block;font-size:10px;text-align:center}.calGrid button[aria-pressed=true]{outline:2px solid #c8102e;outline-offset:-2px}.calCovered{box-shadow:inset 0 0 0 2px #26834b}.calControls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0} @media(max-width:480px){#deliveryCalendar{padding:8px}}
+
+/* Modern Professional v2 — shared visual system, local/offline assets only. */
+html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+body{--accent:#c41e32;--accent-text:#b31629;--page:#f5f6f8;--surface:#fff;--surface-soft:#f1f2f5;--ink:#18202d;--secondary:#586170;--stroke:#dce0e6;--result:#eef1f5;--focus:#2268c9;--nav-height:72px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--page);color:var(--ink);min-height:100vh}
+body.dark,html[data-theme="dark"] body{--accent:#c41e32;--accent-text:#ff8190;--page:#101216;--surface:#1a1d23;--surface-soft:#252931;--ink:#f2f3f6;--secondary:#b5bfce;--stroke:#3a414c;--result:#272d35;--focus:#8ab4ff}
+header{background:var(--surface);color:var(--ink);border:1px solid var(--stroke);border-radius:16px;padding:14px;box-shadow:0 2px 8px #00000006}
+header small,header label{color:var(--secondary)}
+.app-mark{width:44px;height:44px;border-radius:13px;background:var(--accent);color:white;display:grid;place-items:center;flex:none}
+.app-mark svg{width:26px;height:26px}
+.brand-row{display:flex;align-items:center;gap:11px}
+.brand-row>div:not(.app-mark){flex:1;min-width:0}
+.brand-name{font-size:19px;font-weight:740;letter-spacing:-.035em;line-height:1.2}
+.brand-meta{display:block;font-size:12px;color:var(--secondary);margin-top:3px}
+.test-notice{font-size:12px;font-weight:700;color:var(--accent-text);background:var(--surface-soft);padding:8px 10px;border-radius:9px;margin-top:10px}
+section,article{background:var(--surface);border-color:var(--stroke);border-radius:16px;box-shadow:0 2px 6px #00000004}
+button,input,select,textarea{border-radius:10px;border-color:var(--stroke);color:var(--ink);background:var(--surface);font-size:16px}
+button{font-weight:600;min-height:44px}
+button.primary,button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+small,.muted{color:var(--secondary)}
+.bottom-nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,850px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:4px 8px calc(5px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--stroke);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #00000012}
+.bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:58px;padding:5px 2px;border:0;background:transparent;color:var(--secondary);font-size:11px;line-height:1.15;font-weight:650;border-radius:12px}
+.bottom-nav button.active,.bottom-nav button[aria-current="page"]{color:var(--accent-text);background:var(--surface-soft);border:0}
+.bottom-nav button.active .nav-icon,.bottom-nav button[aria-current="page"] .nav-icon{stroke-width:2.4}
+.bottom-nav button:focus-visible{outline-offset:-3px}
+body.keyboard-entry .bottom-nav{display:none}
+@media(max-width:360px){.bottom-nav{padding-inline:4px}.bottom-nav button{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{.bottom-nav{display:none!important}main{padding-bottom:12px!important}}
+
+body{--bg:var(--page);--fg:var(--ink);--card:var(--surface);--line:var(--stroke);--muted:var(--secondary)}
+body.dark{--bg:var(--page);--fg:var(--ink);--card:var(--surface);--line:var(--stroke);--muted:var(--secondary)}
+header{max-width:850px;margin:calc(12px + env(safe-area-inset-top,0px)) auto 0;padding:14px;text-align:left}
+@media(max-width:874px){header{margin-inline:12px}}
+main{padding:8px 12px calc(96px + env(safe-area-inset-bottom,0px))}
+#themeToggle{color:var(--ink);border:1px solid var(--stroke);background:var(--surface-soft);border-radius:12px;flex:none}
+#nav{display:block}
+#orderSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;padding:4px;background:var(--surface-soft);border-radius:12px}
+#orderSteps button{border:0;background:transparent;color:var(--secondary);padding:8px 3px;font-size:13px;min-width:0;min-height:44px;border-radius:9px}
+#orderSteps button.active{background:var(--surface);color:var(--accent-text);box-shadow:0 1px 4px #00000012}
+header #bottomNav button{flex:initial;background:transparent;color:var(--secondary);border:0;padding:5px 2px;font-size:11px}
+header #bottomNav button.active{background:var(--surface-soft);color:var(--accent-text)}
+section,article{padding:14px;margin:10px 0}
+article{box-shadow:none}
+section>article{background:var(--surface-soft)}
+.inventory-result,.result{background:var(--result);border-radius:10px;padding:10px;font-variant-numeric:tabular-nums}
+.grid>label{min-width:min(120px,100%)}
+#orderHistory .record{background:var(--surface-soft)}
+#comparison{border-radius:9px}
+.calGrid button{min-width:0}
+.calGrid button[aria-pressed=true]{outline-color:var(--accent-text)}
+@media(max-width:360px){main{padding-inline:8px}header{margin-inline:8px}.brand-name{font-size:17px}header #bottomNav button{font-size:10px}}
+@media print{header{display:none!important}body:has(#orderHistory){--page:#fff;--surface:#fff;--surface-soft:#fff;--ink:#111;--secondary:#333;--stroke:#ddd}section,article{box-shadow:none}.inventory-result,.result{background:white}}
+</style><link rel="stylesheet" href="../shared/suite.css"></head><body><div class="suite-bar"><a data-suite-nav href="../">Operations Hub</a><a data-suite-nav href="../inventory/">Inventory</a><a data-suite-nav href="../order/">Order</a><a data-suite-nav href="../migration/">Migration</a><span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div><header><div class="header-inner"><div class="brand-row"><div class="app-mark"><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h2l2.5 12h12l3-9H5"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg></div><div><h1 class="brand-name">Master Order Calculator</h1><small class="brand-meta">FIVE GUYS · v2.0.0</small></div><button id="themeToggle" onclick="toggleTheme()" aria-label="Switch to dark mode">☾</button></div><nav id="nav" aria-label="Order navigation"><div id="orderSteps" aria-label="Order steps"></div><div id="bottomNav" class="bottom-nav"></div></nav></div></header><main><div id="app"></div><footer>Version 2.0.0 · Suite storage · Unofficial store tool<div id="buildIdentity" style="font-size:12px;overflow-wrap:anywhere">Build: <span id="buildCommit">__BUILD_SHA__</span> · Built: <time id="buildTime">__BUILD_TIME__</time></div></footer></main><script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/module-boot.js"></script></body></html>

@@ -1,0 +1,42 @@
+name: Controlled upstream candidate (no deployment)
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        type: choice
+        options: [inventory, order]
+        required: true
+      commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: suite-test-integration
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'SwitchStyles/fg-operations-suite-test' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node scripts/candidate.mjs && node integration/build.mjs && node scripts/fixtures.mjs
+        env:
+          MODULE: ${{ inputs.module }}
+          COMMIT: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm test && npm run test:browser
+      - run: bash scripts/reference.sh ${{ inputs.module }}
+      - run: bash scripts/mapped.sh ${{ inputs.module }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: reviewed-candidate
+          path: |
+            module-lock.json
+            upstream/
+            public/

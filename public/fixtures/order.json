@@ -1,0 +1,799 @@
+{
+  "schedules": [
+    {
+      "id": "tue",
+      "o": 2,
+      "d": 3
+    },
+    {
+      "id": "fri",
+      "o": 5,
+      "d": 6
+    }
+  ],
+  "products": [
+    [
+      "Hamburger Buns",
+      "box",
+      1868,
+      [
+        [
+          "Bags",
+          187
+        ],
+        [
+          "Racks",
+          934
+        ]
+      ],
+      true
+    ],
+    [
+      "Hot Dog Buns",
+      "box",
+      17161,
+      [
+        [
+          "Bags",
+          2860
+        ],
+        [
+          "Racks",
+          17161
+        ]
+      ],
+      true
+    ],
+    [
+      "Pickles",
+      "case",
+      13176,
+      [
+        [
+          "Jars",
+          3294
+        ]
+      ],
+      false
+    ],
+    [
+      "Potatoes",
+      "bag",
+      664,
+      [
+        [
+          "Bags",
+          664
+        ]
+      ],
+      false
+    ],
+    [
+      "Bacon",
+      "case",
+      4857,
+      [
+        [
+          "Cases",
+          4857
+        ]
+      ],
+      false
+    ],
+    [
+      "Ground Beef",
+      "case",
+      700,
+      [
+        [
+          "Cases",
+          700
+        ]
+      ],
+      false
+    ],
+    [
+      "Hot Dogs",
+      "case",
+      35752,
+      [
+        [
+          "Cases",
+          35752
+        ],
+        [
+          "Bags",
+          8938
+        ]
+      ],
+      false
+    ],
+    [
+      "Cheese",
+      "case",
+      5407,
+      [
+        [
+          "Cases",
+          5407
+        ],
+        [
+          "Sleeves",
+          1352
+        ]
+      ],
+      false
+    ],
+    [
+      "Lettuce",
+      "case",
+      16234,
+      [
+        [
+          "Cases",
+          16234
+        ],
+        [
+          "Heads",
+          676
+        ]
+      ],
+      false
+    ],
+    [
+      "Jalapeños",
+      "case",
+      15939,
+      [
+        [
+          "Cases",
+          15939
+        ]
+      ],
+      false
+    ],
+    [
+      "Green Peppers",
+      "case",
+      22852,
+      [
+        [
+          "Cases",
+          22852
+        ]
+      ],
+      false
+    ],
+    [
+      "Mushrooms",
+      "case",
+      15308,
+      [
+        [
+          "Cases",
+          15308
+        ],
+        [
+          "Bags",
+          3827
+        ]
+      ],
+      false
+    ],
+    [
+      "Onions",
+      "bag",
+      14872,
+      [
+        [
+          "Bags",
+          14872
+        ]
+      ],
+      false
+    ],
+    [
+      "Tomatoes",
+      "case",
+      7334,
+      [
+        [
+          "Cases",
+          7334
+        ]
+      ],
+      false
+    ]
+  ],
+  "mode": "tue",
+  "order": "2026-12-15",
+  "delivery": "",
+  "end": "",
+  "forecasts": {
+    "2026-12-15": {
+      "sales": "10000"
+    },
+    "2026-12-16": {
+      "sales": "10000"
+    },
+    "2026-12-17": {
+      "sales": "10000"
+    },
+    "2026-12-18": {
+      "sales": "10000"
+    },
+    "2026-12-19": {
+      "sales": "10000"
+    }
+  },
+  "counts": {
+    "Hamburger Buns": {
+      "0": "0"
+    },
+    "Hot Dog Buns": {
+      "0": "0"
+    },
+    "Pickles": {
+      "0": "0"
+    },
+    "Potatoes": {
+      "0": "0"
+    },
+    "Bacon": {
+      "0": "0"
+    },
+    "Ground Beef": {
+      "0": "0"
+    },
+    "Hot Dogs": {
+      "0": "0"
+    },
+    "Cheese": {
+      "0": "0"
+    },
+    "Lettuce": {
+      "0": "0"
+    },
+    "Jalapeños": {
+      "0": "0"
+    },
+    "Green Peppers": {
+      "0": "0"
+    },
+    "Mushrooms": {
+      "0": "0"
+    },
+    "Onions": {
+      "0": "0"
+    },
+    "Tomatoes": {
+      "0": "0"
+    }
+  },
+  "final": {
+    "Hamburger Buns": "3",
+    "Hot Dog Buns": "1"
+  },
+  "dark": false,
+  "safety": {
+    "enabled": true,
+    "preferences": {
+      "Ground Beef": {
+        "mode": "fixed",
+        "value": 2
+      }
+    },
+    "overrides": {}
+  },
+  "history": [
+    {
+      "savedAt": "2026-12-15T12:00:00.000Z",
+      "order": "2026-12-15",
+      "delivery": "2026-12-16",
+      "end": "2026-12-19",
+      "mode": "tue",
+      "schedules": [
+        {
+          "id": "tue",
+          "o": 2,
+          "d": 3
+        },
+        {
+          "id": "fri",
+          "o": 5,
+          "d": 6
+        }
+      ],
+      "products": [
+        [
+          "Hamburger Buns",
+          "box",
+          1868,
+          [
+            [
+              "Bags",
+              187
+            ],
+            [
+              "Racks",
+              934
+            ]
+          ],
+          true
+        ],
+        [
+          "Hot Dog Buns",
+          "box",
+          17161,
+          [
+            [
+              "Bags",
+              2860
+            ],
+            [
+              "Racks",
+              17161
+            ]
+          ],
+          true
+        ],
+        [
+          "Pickles",
+          "case",
+          13176,
+          [
+            [
+              "Jars",
+              3294
+            ]
+          ],
+          false
+        ],
+        [
+          "Potatoes",
+          "bag",
+          664,
+          [
+            [
+              "Bags",
+              664
+            ]
+          ],
+          false
+        ],
+        [
+          "Bacon",
+          "case",
+          4857,
+          [
+            [
+              "Cases",
+              4857
+            ]
+          ],
+          false
+        ],
+        [
+          "Ground Beef",
+          "case",
+          700,
+          [
+            [
+              "Cases",
+              700
+            ]
+          ],
+          false
+        ],
+        [
+          "Hot Dogs",
+          "case",
+          35752,
+          [
+            [
+              "Cases",
+              35752
+            ],
+            [
+              "Bags",
+              8938
+            ]
+          ],
+          false
+        ],
+        [
+          "Cheese",
+          "case",
+          5407,
+          [
+            [
+              "Cases",
+              5407
+            ],
+            [
+              "Sleeves",
+              1352
+            ]
+          ],
+          false
+        ],
+        [
+          "Lettuce",
+          "case",
+          16234,
+          [
+            [
+              "Cases",
+              16234
+            ],
+            [
+              "Heads",
+              676
+            ]
+          ],
+          false
+        ],
+        [
+          "Jalapeños",
+          "case",
+          15939,
+          [
+            [
+              "Cases",
+              15939
+            ]
+          ],
+          false
+        ],
+        [
+          "Green Peppers",
+          "case",
+          22852,
+          [
+            [
+              "Cases",
+              22852
+            ]
+          ],
+          false
+        ],
+        [
+          "Mushrooms",
+          "case",
+          15308,
+          [
+            [
+              "Cases",
+              15308
+            ],
+            [
+              "Bags",
+              3827
+            ]
+          ],
+          false
+        ],
+        [
+          "Onions",
+          "bag",
+          14872,
+          [
+            [
+              "Bags",
+              14872
+            ]
+          ],
+          false
+        ],
+        [
+          "Tomatoes",
+          "case",
+          7334,
+          [
+            [
+              "Cases",
+              7334
+            ]
+          ],
+          false
+        ]
+      ],
+      "counts": {
+        "Hamburger Buns": {
+          "0": "0"
+        },
+        "Hot Dog Buns": {
+          "0": "0"
+        },
+        "Pickles": {
+          "0": "0"
+        },
+        "Potatoes": {
+          "0": "0"
+        },
+        "Bacon": {
+          "0": "0"
+        },
+        "Ground Beef": {
+          "0": "0"
+        },
+        "Hot Dogs": {
+          "0": "0"
+        },
+        "Cheese": {
+          "0": "0"
+        },
+        "Lettuce": {
+          "0": "0"
+        },
+        "Jalapeños": {
+          "0": "0"
+        },
+        "Green Peppers": {
+          "0": "0"
+        },
+        "Mushrooms": {
+          "0": "0"
+        },
+        "Onions": {
+          "0": "0"
+        },
+        "Tomatoes": {
+          "0": "0"
+        }
+      },
+      "final": {
+        "Hamburger Buns": "3",
+        "Hot Dog Buns": "1"
+      },
+      "forecasts": {
+        "2026-12-15": {
+          "sales": "10000"
+        },
+        "2026-12-16": {
+          "sales": "10000"
+        },
+        "2026-12-17": {
+          "sales": "10000"
+        },
+        "2026-12-18": {
+          "sales": "10000"
+        },
+        "2026-12-19": {
+          "sales": "10000"
+        }
+      },
+      "items": [
+        {
+          "name": "Hamburger Buns",
+          "dates": [
+            "2026-12-15",
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 50000,
+          "short": 20000,
+          "suggested": 26.76659528907923,
+          "exact": 26.76659528907923,
+          "quantity": 3
+        },
+        {
+          "name": "Hot Dog Buns",
+          "dates": [
+            "2026-12-15",
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 50000,
+          "short": 20000,
+          "suggested": 2.913583124526543,
+          "exact": 2.913583124526543,
+          "quantity": 1
+        },
+        {
+          "name": "Pickles",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 4,
+          "exact": 3.0358227079538556,
+          "quantity": 4
+        },
+        {
+          "name": "Potatoes",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 61,
+          "exact": 60.24096385542169,
+          "quantity": 61
+        },
+        {
+          "name": "Bacon",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 9,
+          "exact": 8.235536339304097,
+          "quantity": 9
+        },
+        {
+          "name": "Ground Beef",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 60,
+          "exact": 59.142857142857146,
+          "quantity": 60
+        },
+        {
+          "name": "Hot Dogs",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 2,
+          "exact": 1.1188185276348177,
+          "quantity": 2
+        },
+        {
+          "name": "Cheese",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 8,
+          "exact": 7.39781764379508,
+          "quantity": 8
+        },
+        {
+          "name": "Lettuce",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 3,
+          "exact": 2.463964518910928,
+          "quantity": 3
+        },
+        {
+          "name": "Jalapeños",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 3,
+          "exact": 2.5095677269590313,
+          "quantity": 3
+        },
+        {
+          "name": "Green Peppers",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 2,
+          "exact": 1.7503938386136881,
+          "quantity": 2
+        },
+        {
+          "name": "Mushrooms",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 3,
+          "exact": 2.6130128037627385,
+          "quantity": 3
+        },
+        {
+          "name": "Onions",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 3,
+          "exact": 2.6896180742334588,
+          "quantity": 3
+        },
+        {
+          "name": "Tomatoes",
+          "dates": [
+            "2026-12-16",
+            "2026-12-17",
+            "2026-12-18",
+            "2026-12-19"
+          ],
+          "stock": 0,
+          "demand": 40000,
+          "short": 0,
+          "suggested": 6,
+          "exact": 5.45404963185165,
+          "quantity": 6
+        }
+      ],
+      "skipped": [],
+      "partialCases": {
+        "Hot Dogs": true,
+        "Cheese": true,
+        "Lettuce": true,
+        "Mushrooms": true
+      },
+      "safety": {
+        "enabled": true,
+        "preferences": {
+          "Ground Beef": {
+            "mode": "fixed",
+            "value": 2
+          }
+        },
+        "overrides": {}
+      }
+    }
+  ]
+}

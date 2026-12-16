@@ -1,0 +1,8 @@
+node_modules/
+_site/
+test-results/
+playwright-report/
+browser-results.json
+.reference/
+.integrated/
+__pycache__/

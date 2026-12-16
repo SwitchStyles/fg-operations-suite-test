@@ -1,0 +1,59 @@
+name: Stamped Production Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: stamped-inventory-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Stamp static assets
+        run: |
+          mkdir -p _site
+          cp index.html sw.js manifest.json icon-192.png icon-512.png _site/
+          python3 - <<'PY'
+          import os, pathlib, datetime, re
+          sha=os.environ['GITHUB_SHA']
+          assert re.fullmatch('[a-f0-9]{40}',sha)
+          stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+          for name in ['index.html','sw.js']:
+              p=pathlib.Path('_site')/name
+              p.write_text(p.read_text().replace('__BUILD_SHA__',sha).replace('__BUILD_TIME__',stamp))
+          assert sha in pathlib.Path('_site/index.html').read_text()
+          assert sha in pathlib.Path('_site/sw.js').read_text()
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify live stamped assets
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "https://switchstyles.github.io/five-guys-inventory/?build=$GITHUB_SHA" -o /tmp/root.html &&
+               curl -fsS "https://switchstyles.github.io/five-guys-inventory/index.html?build=$GITHUB_SHA" -o /tmp/index.html &&
+               curl -fsS "https://switchstyles.github.io/five-guys-inventory/sw.js?build=$GITHUB_SHA" -o /tmp/sw.js &&
+               grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/root.html &&
+               grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/index.html &&
+               grep -Fq "fg-inventory-cache-v2.0.0-$GITHUB_SHA" /tmp/sw.js &&
+               grep -Fq "Version 2.0.0" /tmp/index.html; then
+              echo "Verified root, index.html and service worker for $GITHUB_SHA (v2.0.0)"
+              grep -oE 'data-built="[^"]+"' /tmp/index.html
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

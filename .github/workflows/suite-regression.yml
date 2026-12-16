@@ -1,0 +1,48 @@
+name: Suite regression
+on: [workflow_call, workflow_dispatch, pull_request]
+permissions:
+  contents: read
+jobs:
+  feasibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node integration/build.mjs && node scripts/fixtures.mjs
+      - run: npm test
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: feasibility-results
+          path: |
+            browser-results.json
+            test-results/
+  mapped:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [inventory, order]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium firefox
+      - run: bash scripts/mapped.sh ${{ matrix.module }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integrated-${{ matrix.module }}
+          path: |
+            .integrated/${{ matrix.module }}/browser-results.json
+            .integrated/${{ matrix.module }}/test-results/
+          include-hidden-files: true

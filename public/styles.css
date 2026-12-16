@@ -1,0 +1,11 @@
+:root{color-scheme:light dark;--bg:#f5f6f8;--panel:#fff;--fg:#202124;--muted:#555d67;--line:#d8dce2;--accent:#c41e32;font:16px/1.5 system-ui,-apple-system,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#101012;--panel:#202024;--fg:#f5f6f8;--muted:#b8bac1;--line:#41434a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg)}
+main{max-width:640px;margin:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;padding:8px 0 16px;border-bottom:1px solid var(--line)}
+header img{border-radius:12px;flex:none}h1{font-size:1.45rem;line-height:1.2;margin:0}h2{font-size:1.12rem;margin:20px 0 6px}h3{font-size:1.05rem;margin:0}
+.test{display:inline-block;font-size:.8rem;font-weight:700;color:#8a3e08;background:#ffedd5;border-radius:5px;padding:2px 8px;margin-top:4px}p{margin:0 0 12px;color:var(--muted)}
+.apps{display:grid;gap:12px}article{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px}article p{font-size:.9rem;margin:4px 0 12px}
+a{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:10px 14px;border-radius:9px;background:var(--accent);color:white;text-decoration:none;font-weight:700}a:focus-visible,summary:focus-visible{outline:3px solid #2563eb;outline-offset:3px}a:hover{background:#a7192a}
+details{border-top:1px solid var(--line);margin-top:18px;padding:4px 0}summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0;font-weight:600}code{overflow-wrap:anywhere}footer{color:var(--muted);font-size:.8rem;margin-top:14px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg)}button[hidden]{display:none}a.secondary{background:var(--panel);border:1px solid var(--line);color:var(--fg)}.actions{display:grid;gap:10px}.small{font-size:.85rem}.warning{color:#995000}.status{font-size:.85rem;overflow-wrap:anywhere}header img{width:52px;height:52px}

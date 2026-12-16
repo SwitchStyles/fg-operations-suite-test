@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "date": "2026-12-15",
+  "selected": 0,
+  "entries": [
+    {
+      "weight": "16",
+      "extra": "2",
+      "unit": "oz",
+      "tare": 9,
+      "factor": 0.07
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 8.8,
+      "factor": 0.132
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 8.8,
+      "factor": 0.041
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 92.5,
+      "factor": 0.07
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 101.1,
+      "factor": 0.0608
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.0608
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 1.112
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.556
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.328
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 12.1,
+      "factor": 0.0649
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 10.9,
+      "factor": 0.08
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 16.1,
+      "factor": 0.106
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.7666666666666667
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.38
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 47.6,
+      "factor": 0.498
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 47.6,
+      "factor": 0.775
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 38.72,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 3.36,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 40.8,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 40.8,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 21.2,
+      "factor": 3.18
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 40.8,
+      "factor": 3.18
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 5.4,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 5.4,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 16.8,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 16.8,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 19.8,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 14.56,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 36.32,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 36.32,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 36.32,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 36.32,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 7.1,
+      "factor": 1,
+      "boxType": "without",
+      "lidTare": 4.5
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 7.1,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 9,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 9,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 9,
+      "factor": 1
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "oz",
+      "tare": 0,
+      "factor": 0.7
+    },
+    {
+      "weight": "",
+      "extra": "",
+      "unit": "lbs",
+      "tare": 2.2,
+      "factor": 1
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-12-14",
+      "report": "Synthetic fixture — 21 oz Lids: 80 EA",
+      "notes": "TEST only"
+    }
+  ],
+  "fryCalibrationRevision": 1,
+  "tareRevision": 1,
+  "altTares": {
+    "9": 7.6,
+    "10": 9.1,
+    "11": 9.9
+  },
+  "inUseTare": 12.4,
+  "onionLidTare": 30.5,
+  "onionRevision": 1
+}

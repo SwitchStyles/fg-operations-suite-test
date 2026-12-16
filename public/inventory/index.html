@@ -1,0 +1,132 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#c41e32"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<title>Five Guys Inventory</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f4;color:#171717;font:16px -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:600px;margin:auto;padding:16px 16px 40px}header{background:#b91c1c;color:white;padding:24px 18px;border-radius:16px}h1{margin:0;font-size:30px}h2{font-size:21px}p{line-height:1.5}small{color:#666}header small{color:white}section{background:white;border:1px solid #ddd;border-radius:14px;padding:16px;margin-top:14px}button,input,select{font:inherit;border:1px solid #ccc;border-radius:9px;padding:12px;min-height:44px}input,select{width:100%;background:white;color:#171717}button{background:#fff;color:#171717;cursor:pointer}button.primary,button.active{background:#b91c1c;color:white;border-color:#b91c1c}button:disabled{opacity:.4}label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}.row button{flex:1}.full{width:100%;margin-top:8px}.result{text-align:center;background:#f3f3f3;padding:18px;border-radius:12px;margin:16px 0}.result strong{display:block;font-size:38px;color:#166534}progress{width:100%;accent-color:#b91c1c;height:12px}.entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:10px 0}.entry span:first-child{flex:1}.entry button{padding:8px;font-size:14px}.danger{color:#b91c1c}details{margin-top:16px}summary{cursor:pointer;font-weight:600}#notice{min-height:22px;font-size:14px} [hidden]{display:none!important}
+html[data-theme="dark"]{color-scheme:dark;background:#121212}html[data-theme="dark"] body{background:#121212;color:#f5f5f5}html[data-theme="dark"] section{background:#242424;border-color:#444}html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button{background:#191919;color:#f5f5f5;border-color:#555}html[data-theme="dark"] button.primary,html[data-theme="dark"] button.active{background:#b91c1c;color:white;border-color:#b91c1c}html[data-theme="dark"] small{color:#bdbdbd}html[data-theme="dark"] header small{color:white}html[data-theme="dark"] .result{background:#303030}html[data-theme="dark"] .result strong{color:#4ade80}html[data-theme="dark"] .entry{border-color:#444}html[data-theme="dark"] .danger{color:#fca5a5}#appearance{width:auto;max-width:100%;padding:8px}
+.categoryProgress{display:block;margin-top:6px;height:8px}.completeCategory{border:2px solid #16803c!important}.missingItem{width:100%;text-align:left;margin-top:6px}#missingPanel{padding:10px}#progressText{font-weight:600}@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row{flex-wrap:wrap}.row button{flex:1 1 40%;min-width:0}section,section input,section select,section button{min-width:0;max-width:100%}section button,section p,section small{overflow-wrap:anywhere}#manager button{white-space:normal}#calEditor{padding:12px}#manager select{margin-top:8px}}body.quick header,body.quick #standardNav,body.quick #sessionTools,body.quick #calShortcut,body.quick #item,body.quick label[for=item]{display:none!important}body.quick #calc{margin-top:8px}body.quick #name{font-size:28px}body.quick #weight{font-size:24px}#quickPanel input[type=checkbox]{width:auto;min-height:24px}#quickPanel label{display:flex;align-items:center;gap:8px}#quickStatus{overflow-wrap:anywhere}
+body.quick #countHeading{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+body.quick #countIdentity{flex:1;min-width:0}
+body.quick #name{font-size:clamp(19px,5.5vw,28px);margin:4px 0 8px;overflow-wrap:anywhere}
+body.quick #countHeading .result{flex:0 1 46%;min-width:0;margin:0;padding:8px;overflow-wrap:anywhere}
+body.quick #countHeading .result strong{font-size:clamp(19px,5.8vw,30px)}
+body.quick #countHeading .result small{font-size:11px}
+body.quick #calc label{margin-top:9px}
+
+body.quick #countAside{flex:0 1 43%;min-width:0}
+body.quick #countAside .result{width:100%;padding:6px}
+body.quick #countUnits label{font-size:12px;margin:4px 0}
+body.quick #countUnits .row{flex-wrap:nowrap;gap:5px}
+body.quick #countUnits button{min-height:44px;padding:4px;font-size:14px}
+body.quick #countNav{gap:6px}
+body.quick main{padding:6px 8px 16px}
+body.quick #quickPanel{padding:6px 8px;margin:0}
+body.quick #quickPanel h2{font-size:16px;margin:0}
+body.quick #quickPanel #quickExit{font-size:13px;padding:4px 8px}
+body.quick #quickPanel label{margin:3px 0;font-size:12px}
+body.quick #quickCategory{padding:4px 8px}
+body.quick #quickStatus{font-size:12px;line-height:1.2;margin:3px 0}
+body.quick #quickProgress{display:block;height:4px}
+body.quick #quickPanel details{margin:4px 0;font-size:13px}
+body.quick #quickNotice:empty{display:none}
+body.quick #quickNotice{font-size:12px;margin:3px 0}
+body.quick #calc{padding:8px;margin-top:5px}
+body.quick #calc label{font-size:12px;margin:3px 0 2px}
+body.quick #calc input,body.quick #calc select{padding:4px 8px;min-height:44px;font-size:16px}
+body.quick #calc #weight{font-size:20px}
+body.quick #name{margin:0 0 3px;font-size:clamp(18px,5vw,24px)}
+body.quick #calInfo{font-size:12px;line-height:1.15}
+body.quick #countAside .result{padding:3px}
+body.quick #countUnits label{margin:2px 0}
+body.quick #calc .row{flex-wrap:nowrap;gap:5px}
+body.quick #calc button{padding:4px 6px;min-height:44px;font-size:14px}
+body.quick #copy,body.quick #zeroExtra{margin-top:4px}
+body.quick #stockActions,body.quick #countNav{margin-top:4px!important}
+body.quick #upnext{font-size:12px;margin:4px 0 0}
+body.quick.compact-entry #quickPanel > .row,body.quick.compact-entry #quickPanel > label,body.quick.compact-entry #quickCategory,body.quick.compact-entry #quickPanel details,body.quick.compact-entry #upnext,body.quick.compact-entry #extraHint{display:none}
+body.quick.compact-entry #quickPanel{padding:3px 8px}
+body.quick.compact-entry #calc{margin-top:3px;padding:6px}
+body.quick.compact-entry #countHeading{gap:5px}
+body.quick.compact-entry #countUnits label{display:none}
+body.quick.compact-entry #countAside{display:flex;flex-direction:column;gap:2px}
+body.quick.compact-entry #calc #error:empty{display:none}
+body.quick.compact-entry #boxOptions:not([hidden]),body.quick.compact-entry #extraOptions:not([hidden]){display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4px}
+body.quick.compact-entry main{padding:0 8px 8px;overflow-anchor:none}
+body.quick.compact-entry #quickPanel{padding:0 6px;border:0;background:transparent}
+body.quick.compact-entry #quickStatus{margin:0;font-size:11px;line-height:12px}
+body.quick.compact-entry #quickProgress{height:3px}
+body.quick.compact-entry #quickNotice{margin:0;line-height:12px}
+body.quick.compact-entry #calc{margin-top:2px;padding:4px}
+body.quick.compact-entry #calc label{margin:1px 0;font-size:12px;line-height:14px}
+body.quick.compact-entry #countAside .result{padding:0}
+body.quick.compact-entry #countAside .result strong{line-height:1.05}
+body.quick.compact-entry #countAside .result small{line-height:12px;display:block}
+body.quick.compact-entry #copy,body.quick.compact-entry #zeroExtra{margin-top:2px}
+body.quick.compact-entry #stockActions,body.quick.compact-entry #countNav{margin-top:2px!important}
+body.quick.compact-entry main{padding-top:calc(env(safe-area-inset-top,0px) + var(--quick-pan,0px))}
+body.quick.compact-entry #calc{overflow-anchor:none}
+body.quick #buildFooter{display:none}
+/* Modern Professional v2 — shared visual system, local/offline assets only. */
+html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+body{--accent:#c41e32;--accent-text:#b31629;--page:#f5f6f8;--surface:#fff;--surface-soft:#f1f2f5;--ink:#18202d;--secondary:#586170;--stroke:#dce0e6;--result:#eef1f5;--focus:#2268c9;--nav-height:72px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--page);color:var(--ink);min-height:100vh}
+body.dark,html[data-theme="dark"] body{--accent:#c41e32;--accent-text:#ff8190;--page:#101216;--surface:#1a1d23;--surface-soft:#252931;--ink:#f2f3f6;--secondary:#b5bfce;--stroke:#3a414c;--result:#272d35;--focus:#8ab4ff}
+header{background:var(--surface);color:var(--ink);border:1px solid var(--stroke);border-radius:16px;padding:14px;box-shadow:0 2px 8px #00000006}
+header small,header label{color:var(--secondary)}
+.app-mark{width:44px;height:44px;border-radius:13px;background:var(--accent);color:white;display:grid;place-items:center;flex:none}
+.app-mark svg{width:26px;height:26px}
+.brand-row{display:flex;align-items:center;gap:11px}
+.brand-row>div:not(.app-mark){flex:1;min-width:0}
+.brand-name{font-size:19px;font-weight:740;letter-spacing:-.035em;line-height:1.2}
+.brand-meta{display:block;font-size:12px;color:var(--secondary);margin-top:3px}
+.test-notice{font-size:12px;font-weight:700;color:var(--accent-text);background:var(--surface-soft);padding:8px 10px;border-radius:9px;margin-top:10px}
+section,article{background:var(--surface);border-color:var(--stroke);border-radius:16px;box-shadow:0 2px 6px #00000004}
+button,input,select,textarea{border-radius:10px;border-color:var(--stroke);color:var(--ink);background:var(--surface);font-size:16px}
+button{font-weight:600;min-height:44px}
+button.primary,button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+small,.muted{color:var(--secondary)}
+.bottom-nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,850px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:4px 8px calc(5px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--stroke);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #00000012}
+.bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:58px;padding:5px 2px;border:0;background:transparent;color:var(--secondary);font-size:11px;line-height:1.15;font-weight:650;border-radius:12px}
+.bottom-nav button.active,.bottom-nav button[aria-current="page"]{color:var(--accent-text);background:var(--surface-soft);border:0}
+.bottom-nav button.active .nav-icon,.bottom-nav button[aria-current="page"] .nav-icon{stroke-width:2.4}
+.bottom-nav button:focus-visible{outline-offset:-3px}
+body.keyboard-entry .bottom-nav{display:none}
+@media(max-width:360px){.bottom-nav{padding-inline:4px}.bottom-nav button{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{.bottom-nav{display:none!important}main{padding-bottom:12px!important}}
+
+main{width:100%;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(96px + env(safe-area-inset-bottom,0px))}
+body{display:flex;flex-direction:column}
+#bottomNav{width:min(100%,600px)}
+html[data-theme="dark"]{background:#101216}
+html[data-theme="dark"] body{background:var(--page);color:var(--ink)}
+html[data-theme="dark"] section{background:var(--surface);border-color:var(--stroke)}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button{background:var(--surface);color:var(--ink);border-color:var(--stroke)}
+html[data-theme="dark"] button.primary,html[data-theme="dark"] button.active{background:var(--accent);border-color:var(--accent);color:white}
+html[data-theme="dark"] header small,html[data-theme="dark"] small{color:var(--secondary)}
+html[data-theme="dark"] .bottom-nav button{background:transparent;color:var(--secondary);border:0}
+html[data-theme="dark"] .bottom-nav button.active{background:var(--surface-soft);color:var(--accent-text)}
+#appearance{font-size:14px;min-height:44px}
+#themeToggle{color:var(--ink);border:1px solid var(--stroke);background:var(--surface-soft);border-radius:12px;flex:none;font-size:25px;min-width:44px;min-height:44px;width:44px;height:44px;padding:4px;line-height:1;display:grid;place-items:center}
+section{margin-top:10px;padding:14px}
+#standardNav label:first-child{margin-top:0}
+#standardNav #progressText{margin:10px 0 4px}
+#sections{margin-top:8px}
+#sections button{font-size:13px;line-height:1.25;min-height:48px;padding:8px}
+#sections .categoryProgress{height:6px;margin-top:3px}
+#standardNav #progressText{font-size:14px}
+#standardNav .row button{font-size:13px;padding:8px}
+#standardNav #resultsTab{font-size:14px}
+#quickStart{min-height:44px;padding:9px 12px}
+#standardNav .full{margin-top:0}
+.result,html[data-theme="dark"] .result{background:var(--result);border:1px solid var(--stroke)}
+.result strong{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+#countIdentity h2{margin:10px 0 4px}
+body.quick #countIdentity h2{margin:0 0 3px}
+body.quick #countResult{border:0}
+body.quick:not(.compact-entry) #bottomNav{position:static;transform:none;margin:auto auto 0;box-shadow:none}
+body.quick.compact-entry #bottomNav{display:none}
+body.quick #calc{box-shadow:none}
+body.quick.compact-entry #quickPanel{background:transparent}
+body.quick.compact-entry main{padding-top:calc(env(safe-area-inset-top,0px) + var(--quick-pan,0px))}
+</style><link rel="stylesheet" href="../shared/suite.css"><div class="suite-bar"><a data-suite-nav href="../">Operations Hub</a><a data-suite-nav href="../inventory/">Inventory</a><a data-suite-nav href="../order/">Order</a><a data-suite-nav href="../migration/">Migration</a><span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div><main><header><div class="brand-row"><div class="app-mark"><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l2 14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2L4 5Z"/><path d="M7 11a5 5 0 0 1 10 0m-5 0 3-3"/></svg></div><div><h1 class="brand-name">FIVE GUYS</h1><div class="brand-meta">Inventory Calculator · v2.0.0</div></div><button type="button" id="themeToggle" aria-label="Switch to dark mode" title="Switch to dark mode">☾</button></div></header><button id="quickStart" class="primary full">Start Quick Count</button><section id="quickPanel" hidden><div class="row"><h2>Quick Count</h2><button id="quickExit">Standard mode</button></div><label for="quickCategory">Counting section</label><select id="quickCategory"></select><p id="quickStatus" role="status"></p><progress id="quickProgress"></progress><details><summary>Quick Count preferences</summary><div id="quickPrefs"></div></details><div id="quickSummary" hidden></div><p id="quickNotice" role="status"></p></section><section id="standardNav"><label for="date">Inventory date</label><input id="date" type="date"><p id="progressText"></p><progress id="progress" max="37" value="0"></progress><div class="grid" id="sections"></div><div class="row" style="margin-top:8px"><button id="reviewMissing">Review missing</button><button id="nextMissing">Next uncounted →</button></div><section id="missingPanel" hidden><h2>Outstanding counts</h2><div id="missingList"></div></section><div class="row" style="margin-top:12px"><button id="resultsTab" class="full">Results</button></div></section><section id="calc"><label for="item">Inventory item</label><select id="item"></select><div id="countHeading"><div id="countIdentity"><h2 id="name"></h2><small id="calInfo"></small></div><div id="countAside"></div></div><div id="boxOptions" hidden><label for="boxType">Box type</label><select id="boxType"><option value="with">With flaps</option><option value="without">Without flaps</option></select></div><div id="unitHome"></div><div id="countUnits"><label>Scale unit</label><div class="row"><button id="oz">Ounces</button><button id="lbs">Pounds</button></div></div><label for="weight" id="weightLabel"></label><input id="weight" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter weight"><div id="extraOptions" hidden><label for="extraMode">Additional stock entry</label><select id="extraMode"><option value="oz">Weight (oz)</option><option value="ea">Count (EA)</option></select></div><label for="extra" id="extraLabel"></label><input id="extra" type="number" inputmode="decimal" min="0" step="any" placeholder="0"><small id="extraHint"></small><button id="zeroExtra" class="full" hidden>No additional stock</button><div id="countResult" class="result"><small>CrunchTime result</small><strong id="result">—</strong><div id="error" class="danger"></div></div><div id="copyHome"></div><button class="primary full" id="copy">Copy result</button><div id="stockActions" class="row" style="margin-top:8px"><button id="zero">No loose stock</button><button id="clear">Clear item</button></div><div id="navHome"></div><div id="countNav" class="row" style="margin-top:12px"><button id="prev">← Previous</button><button id="next" class="primary">Next item →</button></div><p id="upnext"></p><button id="calShortcut" class="full">Manage calibration →</button></section><section id="results" hidden></section><section id="history" hidden></section><section id="manager" hidden></section><section id="sessionTools"><h2>Backup & session</h2><button class="full" id="archive">Save session to history</button><button class="full" id="backup">Export full backup (JSON)</button><button class="full" id="import">Restore backup</button><input type="file" id="file" accept=".json,application/json" hidden><button class="full danger" id="reset">Start new inventory</button><p id="notice" role="status"></p><small>Saved in isolated Suite TEST storage. Export backups regularly. Not connected to CrunchTime.</small><details id="appearancePreferences"><summary>Appearance preference</summary><label for="appearance">Theme</label><select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></details></section><footer id="buildFooter" style="text-align:center;font-size:12px;opacity:.75;padding:12px 0" data-build="__BUILD_SHA__" data-built="__BUILD_TIME__">Version 2.0.0 · Suite storage · Unofficial store tool<br><span id="buildIdentity"></span></footer></main><nav id="bottomNav" class="bottom-nav" aria-label="Inventory navigation"><button id="calcTab" ><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/></svg><span>Standard</span></button><button id="quickNav" ><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg><span>Quick Count</span></button><button id="historyTab" ><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 7v5l3 2"/></svg><span>History</span></button><button id="managerTab" aria-label="Calibration"><svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg><span>Calibrate</span></button></nav><script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/module-boot.js"></script></html>

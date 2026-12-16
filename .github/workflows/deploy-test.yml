@@ -1,0 +1,44 @@
+name: Stamped Suite TEST Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stamped-suite-test
+  cancel-in-progress: false
+jobs:
+  reference:
+    uses: ./.github/workflows/reference-regression.yml
+  regression:
+    uses: ./.github/workflows/suite-regression.yml
+  deploy:
+    if: github.repository == 'SwitchStyles/fg-operations-suite-test' && github.ref == 'refs/heads/main'
+    needs: [reference, regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/configure-pages@v5
+      - run: node scripts/stamp.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - run: node scripts/verify-live.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-stamped-assets
+          path: _site/asset-manifest.json

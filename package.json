@@ -1,0 +1,11 @@
+{
+  "name": "fg-operations-suite-test",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  },
+  "scripts": {
+    "test": "node --test tests/feasibility.test.mjs",
+    "test:browser": "playwright test"
+  }
+}

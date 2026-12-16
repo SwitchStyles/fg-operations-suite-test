@@ -1,0 +1,24 @@
+name: Verify live TEST identity
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'SwitchStyles/fg-operations-suite-test' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          base=https://switchstyles.github.io/fg-operations-suite-test/
+          curl -fsS "${base}asset-manifest.json?build=$GITHUB_SHA" > /tmp/manifest.json
+          python - <<'PY'
+          import json,hashlib,urllib.request,os
+          base='https://switchstyles.github.io/fg-operations-suite-test/'
+          m=json.load(open('/tmp/manifest.json'))
+          assert m['commit']==os.environ['GITHUB_SHA']
+          for file,sha in m['files'].items():
+              with urllib.request.urlopen(base+file+'?build='+m['commit']) as r:
+                  assert hashlib.sha256(r.read()).hexdigest()==sha,file
+          print('Verified',len(m['files']),'stamped live assets')
+          PY
