@@ -42,7 +42,7 @@ export function prepCompatibility(previous,next,version){
  for(const k of ['id','contract','storageSchema','backupSchema','capabilities'])assert.deepEqual(b[k],a[k],'Prep contract conflict: '+k);
  assert.equal(b.version,version,'Prep source version mismatch');
  for(const f of ['storage.mjs','backup.mjs'])assert.equal(fs.readFileSync(next+'/public/'+f,'utf8'),fs.readFileSync(previous+'/public/'+f,'utf8'),'Prep storage/backup review required: '+f);
- const validators=s=>{const a=s.indexOf('export function validate(');assert.ok(a>=0);return s.slice(a,s.indexOf('\nexport ',a+1)<0?s.length:s.indexOf('\nexport ',a+1))};assert.equal(validators(fs.readFileSync(previous+'/public/calculator.mjs','utf8')),validators(fs.readFileSync(next+'/public/calculator.mjs','utf8')),'Prep validation review required');
+ const validators=s=>{const a=s.indexOf('export const initial='),b=s.indexOf('\nexport ',s.indexOf('export function validate(',a)+1);assert.ok(a>=0&&b>a,'Prep validator boundary conflict');return s.slice(a,b)};assert.equal(validators(fs.readFileSync(previous+'/public/calculator.mjs','utf8')),validators(fs.readFileSync(next+'/public/calculator.mjs','utf8')),'Prep validation review required');
  transformPrep(next,'<!-- suite bar -->');
  return true;
 }

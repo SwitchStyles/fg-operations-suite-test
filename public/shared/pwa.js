@@ -45,7 +45,7 @@
       reg=await sw.getRegistration(base.pathname);
       const worker=waiting();
       if(!worker){check();return}
-      if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();
+      await window.suitePreferencesFlush?.();if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();
       if(!confirm('Apply the verified TEST update now? Saved data is retained.'))return;
       applying=true;button.disabled=true;status.textContent='Activating verified TEST update…';
       let reloading=false;const activated=()=>{if(!reloading&&worker.state==='activated'&&sw.controller?.scriptURL===worker.scriptURL){reloading=true;location.reload()}};

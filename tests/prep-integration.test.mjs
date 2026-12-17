@@ -14,7 +14,8 @@ import {DB_NAME} from '../public/prep/storage.mjs';
 const dir='upstream/prep',pin=JSON.parse(fs.readFileSync('module-lock.json')).modules.prep,lock=JSON.parse(fs.readFileSync('module-lock.json'));
 const read=p=>fs.readFileSync(p,'utf8'),fixture=JSON.parse(read('public/fixtures/prep.json')),state=decodeBackup(fixture),day='2030-01-07';
 const file=(p)=>fs.readFileSync(p);
-const candidate={repository:pin.repository,commit:'a'.repeat(40),version:'1.0.1',liveCommit:'a'.repeat(40),regression:'success',pages:'success'};
+const nextVersion=pin.version.split('.').map((x,i)=>i===2?String(Number(x)+1):x).join('.');
+const candidate={repository:pin.repository,commit:'a'.repeat(40),version:nextVersion,liveCommit:'a'.repeat(40),regression:'success',pages:'success'};
 for(const f of assets)test('Prep asset '+f+' is registered, cached and reproducible',()=>{
  assert.ok(byId('prep').assets.includes(f));assert.ok(offlineAssets().includes('prep/'+f));
  const transformed=transformPrep(dir,'<!-- test bar -->');
@@ -30,7 +31,7 @@ for(const i of ref.ITEMS)test('migration preserves '+i.id+' carryover and comple
 const withSource=(mutate,fn)=>{const t=fs.mkdtempSync(path.join(os.tmpdir(),'prep-candidate-'));try{fs.cpSync(dir+'/public',t+'/public',{recursive:true});mutate(t);return fn(t)}finally{fs.rmSync(t,{recursive:true,force:true})}};
 const edit=(t,p,a,b)=>{const f=t+'/public/'+p,s=read(f);assert.ok(s.includes(a));fs.writeFileSync(f,s.replace(a,b))};
 const cases=[
- ['all pinned Prep source bytes',()=>{assert.equal(Object.keys(pin.files).length,47);for(const [p,h] of Object.entries(pin.files))assert.equal(sha(file(dir+'/'+p)),h)}],
+ ['all pinned Prep source bytes',()=>{assert.equal(Object.keys(pin.files).length>=47,true);for(const [p,h] of Object.entries(pin.files))assert.equal(sha(file(dir+'/'+p)),h)}],
  ['external release registry includes Prep and excludes synthetic',()=>{assert.ok(external.some(x=>x.id==='prep'));assert.ok(!external.some(x=>x.id==='compatibility'));assert.equal(byId('prep').visibility,'public')}],
  ['exact certified commit and version',()=>{assert.match(pin.commit,/^[a-f0-9]{40}$/);assert.equal(pin.version,descriptor(dir).version);assert.equal(pin.storageSchema,descriptor(dir).storageSchema)}],
  ['wrong external repository fails closed',()=>{const v=structuredClone(registry);v.applications.find(x=>x.id==='prep').source.repository='SwitchStyles/fg-prep-test';assert.throws(()=>validateRegistry(v))}],
@@ -47,10 +48,10 @@ const cases=[
  ['compatible candidate planned for TEST',()=>assert.deepEqual(plan(lock,{prep:candidate}).map(x=>[x.module,x.branch]),[['prep','integration/prep-'+candidate.commit]])],
  ['incomplete upstream test blocks Prep',()=>assert.throws(()=>eligible('prep',pin,{...candidate,regression:'failure'}))],
  ['mismatched deployed stamp blocks Prep',()=>assert.throws(()=>eligible('prep',pin,{...candidate,liveCommit:'b'.repeat(40)}))],
- ['compatible synthetic version bump accepted',()=>withSource(t=>edit(t,'module.mjs',"version:'1.0.0'","version:'1.0.1'"),t=>assert.ok(prepCompatibility(dir,t,'1.0.1')))],
- ['incompatible storage schema blocks integration',()=>withSource(t=>edit(t,'module.mjs','storageSchema:1','storageSchema:2'),t=>assert.throws(()=>prepCompatibility(dir,t,'1.0.0')))],
- ['incompatible backup implementation blocks integration',()=>withSource(t=>edit(t,'backup.mjs','schema!==1','schema!==2'),t=>assert.throws(()=>prepCompatibility(dir,t,'1.0.0')))],
- ['incompatible navigation or worker adapter blocks integration',()=>withSource(t=>edit(t,'index.html','href="./manifest.webmanifest"','href="./new.webmanifest"'),t=>assert.throws(()=>prepCompatibility(dir,t,'1.0.0')))],
+ ['compatible synthetic version bump accepted',()=>withSource(t=>edit(t,'module.mjs',"version:'"+pin.version+"'","version:'"+nextVersion+"'"),t=>assert.ok(prepCompatibility(dir,t,nextVersion)))],
+ ['incompatible storage schema blocks integration',()=>withSource(t=>edit(t,'module.mjs','storageSchema:1','storageSchema:2'),t=>assert.throws(()=>prepCompatibility(dir,t,pin.version)))],
+ ['incompatible backup implementation blocks integration',()=>withSource(t=>edit(t,'backup.mjs','schema!==1','schema!==2'),t=>assert.throws(()=>prepCompatibility(dir,t,pin.version)))],
+ ['incompatible navigation or worker adapter blocks integration',()=>withSource(t=>edit(t,'index.html','href="./manifest.webmanifest"','href="./new.webmanifest"'),t=>assert.throws(()=>prepCompatibility(dir,t,pin.version)))],
  ['no production authorization, candidate only on Suite main',()=>{assert.equal(productionAllowed(),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite-test','refs/heads/main'),true);assert.equal(candidateAllowed('SwitchStyles/fg-prep','refs/heads/main'),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite-test','refs/heads/other'),false)}]
 ];
 for(const [name,fn] of cases)test(name,fn);

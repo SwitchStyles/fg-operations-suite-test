@@ -12,6 +12,6 @@ import {initial,applyForecast,weekDates,changeCarry,setDone} from '../upstream/p
 import {parseForecast} from '../upstream/prep/public/import.mjs';
 import {encodeBackup} from '../upstream/prep/public/backup.mjs';
 const prepReport=parseForecast(fs.readFileSync('upstream/prep/tests/fixtures/forecast.csv','utf8'));
-let prep=applyForecast(initial(),prepReport,{mode:'new',dates:weekDates('2030-01-07')});
+let prep=applyForecast(initial(),prepReport,{mode:'new',dates:weekDates('2030-01-07')},'2030-01-07T12:00:00.000Z');
 prep=setDone(changeCarry(prep,'2030-01-07','beef',1.25),'2030-01-07','cheese',true);
 fs.writeFileSync('public/fixtures/prep.json',JSON.stringify(encodeBackup(prep),null,2)+'\n');

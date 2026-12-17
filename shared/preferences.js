@@ -5,9 +5,27 @@
  function show(on){for(const e of document.querySelectorAll('[data-developer]'))e.hidden=!on;if(developer)developer.checked=!!on}
  function appearance(t){document.documentElement.dataset.suiteTheme=t;if(theme)theme.value=t}
  show(await pref('developer-mode')===true);appearance(await pref('suite-theme')??'system');
- developer?.addEventListener('change',async()=>{const value=developer.checked;developer.disabled=true;try{await pref('developer-mode',value);show(value)}catch{show(!value)}finally{developer.disabled=false}});
+ let pending=null;
+ const status=document.getElementById('preference-status');
+ function report(message){if(status)status.textContent=message}
+ function save(key,value,apply,revert,control){
+  control.disabled=true;report('Saving preference…');
+  const op=pref(key,value).then(()=>{apply(value);report('Preference saved')},e=>{revert();report('Preference save failed: '+e.message);throw e});
+  pending=op;op.catch(()=>{}).finally(()=>{if(pending===op)pending=null;control.disabled=false});
+  return op;
+ }
+ // Use the transactional commit boundary before navigating or activating an update.
+ window.suitePreferencesFlush=async()=>{if(pending)await pending};
+ if(developer||theme){
+  document.addEventListener('click',async e=>{
+   const a=e.target.closest('a[href]');if(!a||!pending||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();try{await window.suitePreferencesFlush();location.assign(a.href)}catch{report('Navigation blocked: preference not saved')}
+  },true);
+  window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
+ }
+ developer?.addEventListener('change',()=>{const value=developer.checked;save('developer-mode',value,show,()=>show(!value),developer).catch(()=>{})});
  if(developer)developer.disabled=false;
- theme?.addEventListener('change',async()=>{const value=theme.value;theme.disabled=true;try{await pref('suite-theme',value);appearance(value)}finally{theme.disabled=false}});
+ theme?.addEventListener('change',()=>{const value=theme.value,previous=document.documentElement.dataset.suiteTheme;save('suite-theme',value,appearance,()=>appearance(previous),theme).catch(()=>{})});
  if(theme)theme.disabled=false;
  window.addEventListener('pageshow',async()=>show(await pref('developer-mode')===true));
 })().catch(e=>{console.error('Preferences unavailable',e)});
