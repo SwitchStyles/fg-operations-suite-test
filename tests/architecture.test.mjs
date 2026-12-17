@@ -19,14 +19,14 @@ const candidate=(id,o={})=>({repository:byId(id).source.repository,commit:'a'.re
 const sections=[];
 function group(name,count,checks){assert.equal(checks.length,count);sections.push(count);for(const [n,fn] of checks)test(name+' — '+n,fn)}
 group('registry',12,[
- ['three unique registered modules',()=>assert.deepEqual(applications.map(m=>m.id),['inventory','order','compatibility'])],
+ ['four unique registered modules',()=>assert.deepEqual(applications.map(m=>m.id),['inventory','order','compatibility','prep'])],
  ['unsupported contract rejected',()=>bad((a,r)=>r.contract=2)],
  ['duplicate ID rejected',()=>bad(a=>a.push(a[0]))],
  ['route collision rejected',()=>bad(a=>a[1].route=a[0].route)],
  ['reserved route rejected',()=>bad(a=>{a[2].id='settings';a[2].route='settings/';a[2].source.directory='modules/settings'})],
  ['unsafe ID rejected',()=>bad(a=>a[2].id='../escape')],
  ['unknown visibility rejected',()=>bad(a=>a[2].visibility='secret')],
- ['unknown lookup fails',()=>assert.throws(()=>byId('prep'))],
+ ['unknown lookup fails',()=>assert.throws(()=>byId('unregistered'))],
  ['wrong source repository rejected',()=>bad(a=>a[0].source.repository='SwitchStyles/five-guys-inventory-test')],
  ['unknown adapter rejected',()=>bad(a=>a[1].adapter='unknown')],
  ['native source must be local and immutable ID based',()=>bad(a=>a[2].source.directory='../../foreign')],

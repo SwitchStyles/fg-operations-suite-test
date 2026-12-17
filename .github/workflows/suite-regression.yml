@@ -5,7 +5,7 @@ permissions:
 jobs:
   feasibility:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v5
@@ -13,30 +13,38 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: node integration/build.mjs && node scripts/fixtures.mjs
-      - run: npm test
+      - run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs | tee suite-node.log
+          grep -Fx '# tests 174' suite-node.log
+          grep -Fx '# pass 174' suite-node.log
+          grep -Fx '# fail 0' suite-node.log
+          grep -Fx '# skipped 0' suite-node.log
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
+      - run: node scripts/check-count.mjs browser-results.json 162
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: feasibility-results
           path: |
             browser-results.json
+            suite-node.log
             test-results/
   mapped:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        module: [inventory, order]
+        module: [inventory, order, prep]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: bash scripts/mapped.sh ${{ matrix.module }}
       - uses: actions/upload-artifact@v6
         if: always()
@@ -44,5 +52,7 @@ jobs:
           name: integrated-${{ matrix.module }}
           path: |
             .integrated/${{ matrix.module }}/browser-results.json
+            .integrated/${{ matrix.module }}/browser-*.json
+            .integrated/${{ matrix.module }}/node.log
             .integrated/${{ matrix.module }}/test-results/
           include-hidden-files: true

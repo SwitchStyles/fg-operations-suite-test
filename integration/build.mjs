@@ -1,9 +1,10 @@
+import {transformPrep,descriptor as prepDescriptor} from './prep.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {applications,upstream,native,byId,verifyNative,offlineAssets,nav,cards,htmlEscape,registry,contract} from './registry.mjs';
+import {applications,upstream,native,externalNative,byId,verifyNative,offlineAssets,nav,cards,htmlEscape,registry,contract} from './registry.mjs';
 const lock=JSON.parse(fs.readFileSync('module-lock.json'));
 export const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 export function replaceOnce(source,before,after){assert.equal(source.split(before).length,2,'Adapter conflict: '+before.slice(0,90));return source.replace(before,()=>after)}
@@ -51,6 +52,16 @@ export function generate(){
     const {html,code}=transform(module,fs.readFileSync('upstream/'+module+'/index.html','utf8'));
     fs.mkdirSync('public/'+module,{recursive:true});fs.writeFileSync('public/'+module+'/index.html',html);fs.writeFileSync('public/'+module+'/app.js',code);
   }
+  for(const m of externalNative){
+    verifySource(m.id);
+    const pin=lock.modules[m.id],dir='upstream/'+m.id,d=prepDescriptor(dir);
+    assert.equal(pin.repository,m.source.repository);assert.match(pin.commit,/^[a-f0-9]{40}$/);
+    for(const k of ['version','storageSchema','backupSchema'])assert.equal(pin[k],d[k]);
+    assert.equal(d.contract,contract.version);assert.deepEqual(d.capabilities,m.capabilities);
+    const bar='<div class="suite-bar">'+nav()+'<span class="test">TEST · synthetic data only</span><span id="suite-storage-status" class="suite-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
+    const transformed=transformPrep(dir,bar),dest='public/'+m.route;fs.mkdirSync(dest,{recursive:true});
+    for(const f of m.assets){if(f in transformed)fs.writeFileSync(dest+f,transformed[f]);else fs.copyFileSync(dir+'/public/'+f,dest+f)}
+  }
   for(const f of fs.readdirSync('shared'))fs.copyFileSync('shared/'+f,'public/shared/'+f);
   fs.writeFileSync('public/index.html',fs.readFileSync('templates/dashboard.html','utf8').replace('<!-- CONFIGURED_MODULES -->',cards()));
   for(const m of native){
@@ -65,7 +76,7 @@ export function generate(){
   }
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-integration-r1'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){

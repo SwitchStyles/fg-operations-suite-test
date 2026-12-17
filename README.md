@@ -84,3 +84,44 @@ Suite e31b5cf0ffb77293032688ef808dcfeb1fa9cdbd: 916 executions previously certif
 7821dedb14a90fc9258f31dbf484a5f5bcc5b34e, Order source
 e5556cc4155c6db37a10cadfe4650e92189e468a. Existing Suite install, storage, and
 original calculator Home Screen icons must be retained.
+
+## Prep integration TEST Revision 1
+
+Baseline Suite: `f043cc523aa6516a72ab2eef920d7309eb0ec172`
+(1,036 prior executions; 20/20 physical checks). Prep production:
+`6a92630f1320135d9543025dddea26b0e7c9676b` (428 prior executions;
+8/8 physical checks). The 47 tracked files are exact upstream bytes, verified by
+the lock. The externally sourced native Prep adapter changes only integration
+boundaries in generated HTML, application shell, and database namespace.
+Calculator, import, backup, labeling, CSS and artwork remain byte-identical.
+Prep uses its original transactional journal, conflict detection, readback and
+recovery snapshot logic in `fg-suite-test-module-prep`. A single Suite worker
+owns all integrated modules. Do not upload operational backups to TEST.
+
+### Regression accountability
+
+| Lane | Planned executions |
+| --- | ---: |
+| Inventory standalone reference | 188 |
+| Order standalone reference | 238 |
+| Prep standalone reference (182 Node + 82 × 3 browser) | 428 |
+| Total reference | 854 |
+| Inventory integrated inherited | 168 |
+| Order integrated inherited | 226 |
+| Existing feasibility/architecture (114 Node + 34 × 3 browser) | 216 |
+| Prep integrated inherited (180 Node + 78 × 3 browser) | 414 |
+| New Prep integration (60 Node + 20 × 3 browser) | 120 |
+| Total integrated | 1,144 |
+| Total combined | 1,998 |
+
+Standalone-only Prep installation and production-deploy policy (2 Node) and
+standalone manifest, icon install identity, production identity, historical
+standalone R5 worker rollback (4 browser scenarios per engine) remain in
+unchanged reference lanes. All other Prep tests are mapped; Suite-specific
+manifest, worker, storage, stamp and deployment assertions are explicitly
+adapted, and earlier Suite caches are retained for rollback. Standalone
+certified TEST migration and cache isolation still execute against the actual
+frozen reference. Browser counts must be exact with no skips/flakes.
+Candidate detection remains report-only; incompatible descriptor, storage,
+backup, validation or adapter anchors fail closed. Approval and physical
+verification are still required before further development or production.

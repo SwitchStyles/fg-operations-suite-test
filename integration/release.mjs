@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {transform,sha} from './build.mjs';
-import {upstream,byId} from './registry.mjs';
-export const modules=upstream.map(m=>m.id);
-export const repositories=Object.fromEntries(upstream.map(m=>[m.id,m.source.repository]));
+import {external,byId} from './registry.mjs';
+export const modules=external.map(m=>m.id);
+export const repositories=Object.fromEntries(external.map(m=>[m.id,m.source.repository]));
 export const scope='/fg-operations-suite-test/';
 export function eligible(module,current,candidate){
   assert.equal(candidate.repository,repositories[module],'Repository identity mismatch');
@@ -35,10 +35,26 @@ export function productionAllowed(){return false}
 export function candidateAllowed(repository,ref){return repository==='SwitchStyles/fg-operations-suite-test'&&ref==='refs/heads/main'}
 const api=async path=>{const r=await fetch('https://api.github.com'+path,{headers:{Accept:'application/vnd.github+json',...(process.env.GITHUB_TOKEN?{Authorization:'Bearer '+process.env.GITHUB_TOKEN}:{})}});if(!r.ok)throw Error('GitHub HTTP '+r.status+' '+path);return r.json()};
 export async function discover(module){
-  const source=byId(module).source;assert.equal(source.kind,'upstream');
+  const source=byId(module).source;assert.ok(['upstream','upstream-native'].includes(source.kind));
   const repository=source.repository,branch=await api('/repos/'+repository+'/branches/'+source.branch),commit=branch.commit.sha;
   const runs=(await api('/repos/'+repository+'/actions/runs?head_sha='+commit+'&per_page=100')).workflow_runs;
   const root='https://switchstyles.github.io/'+source.pages+'/';
+  if(source.stamp==='prep'){
+    const run=runs.find(r=>r.head_sha===commit&&r.name===source.deployment&&r.status==='completed'&&r.conclusion==='success');
+    assert.ok(run,'Prep stamped regression and deployment incomplete');
+    const jobs=(await api('/repos/'+repository+'/actions/runs/'+run.id+'/jobs?per_page=100')).jobs;
+    assert.ok(jobs.some(j=>j.name==='deploy'&&j.conclusion==='success'),'Prep deploy job incomplete');
+    assert.ok(jobs.some(j=>/Node/i.test(j.name)&&j.conclusion==='success'),'Prep Node regression incomplete');
+    for(const browser of ['chromium','firefox','webkit'])assert.ok(jobs.some(j=>j.name.includes(browser)&&j.conclusion==='success'),'Prep '+browser+' regression incomplete');
+    const read=async p=>{const r=await fetch(root+p+'?build='+commit,{cache:'no-store'});assert.ok(r.ok,'Prep live asset unavailable: '+p);return Buffer.from(await r.arrayBuffer())};
+    const v=JSON.parse(await read('version.json')),m=JSON.parse(await read('asset-manifest.json'));
+    assert.equal(v.sha,commit);assert.equal(v.environment,'PRODUCTION');assert.match(v.sourceCommit,/^[a-f0-9]{40}$/);assert.equal(m.sha,commit);
+    const expected=[...(await import('./prep.mjs')).assets,'manifest.webmanifest','sw.js','version.json'].sort();
+    assert.deepEqual(m.assets.map(a=>a.path).sort(),expected,'Prep live asset allowlist conflict');
+    for(const a of m.assets){assert.match(a.sha256,/^[a-f0-9]{64}$/);validateFile(await read(a.path),a.sha256)}
+    assert.ok((await read('sw.js')).includes(commit),'Prep live SW mismatch');
+    return {repository,commit,version:v.version,liveCommit:v.sha,regression:'success',pages:'success'};
+  }
   const page=await fetch(root+'?build='+commit,{cache:'no-store'});assert.ok(page.ok);const html=await page.text();
   const liveCommit=source.stamp==='inventory'?html.match(/data-build="([a-f0-9]{40})"/)?.[1]:html.match(/id="buildCommit">([a-f0-9]{40})</)?.[1];
   const version=html.match(/Version (\d+\.\d+\.\d+)/)?.[1];

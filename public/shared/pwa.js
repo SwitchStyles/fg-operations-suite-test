@@ -15,6 +15,16 @@
     const poll=()=>{if(navigator.onLine&&!reg.installing&&!reg.waiting&&!applying&&!preparing)reg.update().then(check).catch(()=>{})};
     window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});setInterval(poll,300000);
   }).catch(e=>{status.textContent='Offline setup failed: '+e.message});
+  window.suiteCheckUpdate=async()=>{
+    if(!reg)throw Error('Offline worker is not ready');
+    await reg.update();
+    const i=reg.installing;if(i)await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Update installation timed out')),15000);
+      const done=()=>{if(['installed','activated','redundant'].includes(i.state)){clearTimeout(timer);i.removeEventListener('statechange',done);i.state==='redundant'?reject(Error('Update installation failed')):resolve()}};
+      i.addEventListener('statechange',done);done();
+    });
+    check();return !!waiting();
+  };
   const physical=document.getElementById('physical-update');
   if(physical)physical.onclick=async()=>{
     if(preparing||applying)return;preparing=true;button.hidden=true;

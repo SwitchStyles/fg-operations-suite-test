@@ -1,0 +1,10 @@
+node_modules/
+_site/
+test-results/
+playwright-report/
+*.local
+*.xlsx
+*.docx
+*.zip
+
+_test_site/
