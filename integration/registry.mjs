@@ -18,6 +18,11 @@ export function validateRegistry(reg,c=contract){
   assert.ok(typeof m.name==='string'&&m.name.trim()&&typeof m.label==='string'&&m.label.trim());
   assert.ok(['public','developer'].includes(m.visibility));assert.ok(safeAsset(m.icon));
   assert.ok(Array.isArray(m.assets)&&m.assets.includes('index.html')&&new Set(m.assets).size===m.assets.length&&m.assets.every(safeAsset),'Unsafe or incomplete assets');
+  // Public modules own their dashboard artwork; only developer tools may use the Hub icon.
+  if(m.visibility==='public'||m.icon!=='icon-192.png'){
+   assert.equal(m.icon,m.route+'icon-192.png','Dashboard icon must belong to its module');
+   assert.ok(m.assets.includes('icon-192.png'),'Dashboard icon must be a declared module asset');
+  }
   assert.ok(Array.isArray(m.capabilities)&&c.requiredCapabilities.every(x=>m.capabilities.includes(x))&&new Set(m.capabilities).size===m.capabilities.length,'Missing capabilities');
   assert.equal(m.storage.schema,1,'Unsupported storage schema');assert.equal(m.storage.backup,1,'Unsupported backup schema');
   if(m.source.kind==='upstream'){
@@ -51,5 +56,5 @@ export function offlineAssets(publicDir='public'){
 }
 export const htmlEscape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export function nav(relative='../'){return ['<a data-suite-nav href="'+relative+'">Operations Hub</a>',...applications.map(m=>'<a data-suite-nav '+(m.visibility==='developer'?'data-developer hidden ':'')+'href="'+relative+m.route+'">'+htmlEscape(m.label)+'</a>'),'<a data-suite-nav href="'+relative+'migration/">Migration</a>'].join('')}
-export function cards(){return applications.map(m=>'<article data-module="'+m.id+'" '+(m.visibility==='developer'?'data-developer hidden':'')+'>'+(m.id==='prep'?'<img src="'+m.icon+'" width="44" height="44" alt="">':'')+'<h3>'+htmlEscape(m.name)+'</h3><p id="'+m.id+'-version">Loading integrated version…</p><a href="'+m.route+'">Open '+htmlEscape(m.label)+'</a></article>').join('')}
+export function cards(){return applications.map(m=>'<article data-module="'+m.id+'" '+(m.visibility==='developer'?'data-developer hidden':'')+'><div class="module-card-heading"><img class="module-card-icon" src="'+htmlEscape(m.icon)+'" width="44" height="44" alt=""><div class="module-card-title"><h3>'+htmlEscape(m.name)+'</h3><p id="'+m.id+'-version">Loading integrated version…</p></div></div><a href="'+m.route+'">Open '+htmlEscape(m.label)+'</a></article>').join('')}
 export function nativeCompatibility(previous,next){assert.equal(next.contract,previous.contract,'Contract conflict');assert.equal(next.storageSchema,previous.storageSchema,'Storage schema conflict');assert.equal(next.backupSchema,previous.backupSchema,'Backup schema conflict');assert.equal(next.id,previous.id,'Module identity conflict');assert.deepEqual(next.capabilities,previous.capabilities,'Capability conflict');assert.match(next.version,/^\d+\.\d+\.\d+$/);return true}

@@ -150,5 +150,5 @@
   "commit": "__BUILD_SHA__",
   "built": "__BUILD_TIME__",
   "phase": "expandable-architecture",
-  "revision": "prep-integration-r1"
+  "revision": "prep-integration-r2"
 }

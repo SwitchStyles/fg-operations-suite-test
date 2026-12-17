@@ -47,10 +47,15 @@ export function generate(){
   for(const entry of fs.readdirSync('public',{withFileTypes:true}))if(entry.isDirectory())assert.ok(knownDirectories.has(entry.name),'Unregistered public route: '+entry.name);
   for(const m of applications){const dir='public/'+m.route;if(fs.existsSync(dir))for(const f of fs.readdirSync(dir,{recursive:true}).filter(f=>fs.statSync(dir+f).isFile()))assert.ok(m.assets.includes(f),'Unregistered module asset: '+m.id+'/'+f)}
 
-  for(const {id:module} of upstream){
+  for(const m of upstream){
+    const module=m.id;
     verifySource(module);
     const {html,code}=transform(module,fs.readFileSync('upstream/'+module+'/index.html','utf8'));
     fs.mkdirSync('public/'+module,{recursive:true});fs.writeFileSync('public/'+module+'/index.html',html);fs.writeFileSync('public/'+module+'/app.js',code);
+    const icon=m.icon.slice(m.route.length);
+    const source='upstream/'+module+'/'+icon;
+    assert.equal(sha(fs.readFileSync(source)),lock.modules[module].files[icon],'Dashboard artwork must be pinned');
+    fs.copyFileSync(source,'public/'+m.icon);
   }
   for(const m of externalNative){
     verifySource(m.id);
@@ -76,7 +81,7 @@ export function generate(){
   }
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-integration-r1'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-integration-r2'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){

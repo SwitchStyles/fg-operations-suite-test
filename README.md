@@ -125,3 +125,20 @@ frozen reference. Browser counts must be exact with no skips/flakes.
 Candidate detection remains report-only; incompatible descriptor, storage,
 backup, validation or adapter anchors fail closed. Approval and physical
 verification are still required before further development or production.
+
+## Prep integration TEST Revision 2 — dashboard visual consistency
+
+Baseline `1c69467c536f180124a16ba3705bfd60cdc83af2`: 1,998 automated
+executions passed; 31/32 physical checks passed. Only missing Inventory and
+Order dashboard artwork failed. Source pins and calculation/storage contracts
+are unchanged. All public modules must register their own route-local
+`icon-192.png` and use the same card renderer. Legacy adapters copy the
+original locked source PNG without editing it; Prep retains its original
+PNG. The hidden developer compatibility card retains the Hub artwork.
+The cache and stamped manifest enumerate both added assets automatically.
+
+Revision 2 adds 9 Node checks and 5 browser scenarios across 3 engines
+(24 new executions); all inherited tests remain required. Exact targets:
+854 standalone reference + (168 Inventory + 226 Order + 414 Prep + 183
+Suite Node + 177 Suite browser) = 2,022 combined executions. No skips or
+failures. See [physical iPhone gate](docs/dashboard-icons-physical-gate.md).
