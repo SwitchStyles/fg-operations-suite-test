@@ -19,7 +19,8 @@
       },
       "assets": [
         "index.html",
-        "app.js"
+        "app.js",
+        "icon-192.png"
       ],
       "storage": {
         "kind": "legacy",
@@ -31,7 +32,7 @@
         "backup",
         "calculate"
       ],
-      "icon": "icon-192.png"
+      "icon": "inventory/icon-192.png"
     },
     {
       "id": "order",
@@ -51,7 +52,8 @@
       },
       "assets": [
         "index.html",
-        "app.js"
+        "app.js",
+        "icon-192.png"
       ],
       "storage": {
         "kind": "legacy",
@@ -63,7 +65,7 @@
         "backup",
         "calculate"
       ],
-      "icon": "icon-192.png"
+      "icon": "order/icon-192.png"
     },
     {
       "id": "compatibility",

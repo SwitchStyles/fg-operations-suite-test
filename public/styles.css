@@ -14,3 +14,9 @@ button{font:inherit;font-weight:600;min-height:44px;padding:8px 12px;border:1px 
 [hidden]{display:none!important}html[data-suite-theme=light]{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--fg:#202124;--muted:#555d67;--line:#d8dce2}
 html[data-suite-theme=dark]{color-scheme:dark;--bg:#101012;--panel:#202024;--fg:#f5f6f8;--muted:#b8bac1;--line:#41434a}
 label{display:block;margin:10px 0 4px}input[type=number],select{width:100%;min-height:44px;font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}input[type=file]{max-width:100%;margin:8px 0}output{font-size:1.8rem;font-weight:700}
+
+/* One dashboard card layout for every registry entry, including developer tools. */
+.module-card-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-width:0}
+.module-card-icon{display:block;width:44px;height:44px;flex:none;object-fit:contain;border-radius:10px}
+.module-card-title{min-width:0;flex:1;overflow-wrap:anywhere}
+.module-card-title p{margin:2px 0 0}
