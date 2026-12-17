@@ -6,3 +6,7 @@
 body.compact-entry .suite-bar,body.keyboard-entry .suite-bar{display:none}
 .suite-bar{padding-top:max(8px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 .suite-bar #suite-update-status{min-height:1.2em;flex-basis:100%}
+
+/* Prep owns keyboard positioning; keep the nonfixed Suite bar in document flow. */
+body.prep-module.keyboard-entry .suite-bar{display:flex}
+@media print{.suite-bar{display:none!important}}

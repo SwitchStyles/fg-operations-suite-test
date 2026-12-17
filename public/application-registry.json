@@ -92,6 +92,48 @@
         "calculate"
       ],
       "icon": "icon-192.png"
+    },
+    {
+      "id": "prep",
+      "name": "Prep Calculator",
+      "label": "Prep",
+      "route": "prep/",
+      "visibility": "public",
+      "adapter": "prep",
+      "source": {
+        "kind": "upstream-native",
+        "repository": "SwitchStyles/fg-prep",
+        "branch": "main",
+        "pages": "fg-prep",
+        "stamp": "prep",
+        "regression": "Stamped Prep production Pages",
+        "deployment": "Stamped Prep production Pages"
+      },
+      "assets": [
+        "index.html",
+        "app.mjs",
+        "backup.mjs",
+        "calculator.mjs",
+        "import.mjs",
+        "module.mjs",
+        "storage.mjs",
+        "style.css",
+        "icon-180.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-512.png"
+      ],
+      "storage": {
+        "kind": "isolated",
+        "schema": 1,
+        "backup": 1
+      },
+      "capabilities": [
+        "offline",
+        "backup",
+        "calculate"
+      ],
+      "icon": "prep/icon-192.png"
     }
   ]
 }

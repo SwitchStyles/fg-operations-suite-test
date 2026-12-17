@@ -15,6 +15,16 @@
     const poll=()=>{if(navigator.onLine&&!reg.installing&&!reg.waiting&&!applying&&!preparing)reg.update().then(check).catch(()=>{})};
     window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});setInterval(poll,300000);
   }).catch(e=>{status.textContent='Offline setup failed: '+e.message});
+  window.suiteCheckUpdate=async()=>{
+    if(!reg)throw Error('Offline worker is not ready');
+    await reg.update();
+    const i=reg.installing;if(i)await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Update installation timed out')),15000);
+      const done=()=>{if(['installed','activated','redundant'].includes(i.state)){clearTimeout(timer);i.removeEventListener('statechange',done);i.state==='redundant'?reject(Error('Update installation failed')):resolve()}};
+      i.addEventListener('statechange',done);done();
+    });
+    check();return !!waiting();
+  };
   const physical=document.getElementById('physical-update');
   if(physical)physical.onclick=async()=>{
     if(preparing||applying)return;preparing=true;button.hidden=true;
@@ -35,7 +45,7 @@
       reg=await sw.getRegistration(base.pathname);
       const worker=waiting();
       if(!worker){check();return}
-      if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();
+      await window.suitePreferencesFlush?.();if(window.suiteStorage?.pending)await window.suiteStorage.flush();await window.suiteStorage?.flush();
       if(!confirm('Apply the verified TEST update now? Saved data is retained.'))return;
       applying=true;button.disabled=true;status.textContent='Activating verified TEST update…';
       let reloading=false;const activated=()=>{if(!reloading&&worker.state==='activated'&&sw.controller?.scriptURL===worker.scriptURL){reloading=true;location.reload()}};

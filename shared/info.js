@@ -5,7 +5,7 @@
   try{return await new Promise((resolve,reject)=>{const tx=db.transaction('metadata',value?'readwrite':'readonly'),s=tx.objectStore('metadata');let result;const r=value?s.put(value,n):s.get(n);r.onsuccess=()=>{result=r.result};tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(tx.error)})}finally{db.close()}
  }
  async function observed(n,source){
-   try{const r=await fetch(new URL('../'+source.pages+'/?suite-observe='+Date.now(),root),{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Unavailable');const html=await r.text();const version=html.match(/Version (\d+\.\d+\.\d+)/)?.[1],commit=source.stamp==='inventory'?html.match(/data-build="([a-f0-9]{40})"/)?.[1]:html.match(/id="buildCommit">([a-f0-9]{40})</)?.[1];if(!version||!commit)throw Error('Not stamped');const data={version,commit,checked:new Date().toISOString()};await metadata(n,data);return data}
+   try{const r=await fetch(new URL('../'+source.pages+(source.stamp==='prep'?'/version.json':'/')+'?suite-observe='+Date.now(),root),{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Unavailable');const html=await r.text();const version=source.stamp==='prep'?JSON.parse(html).version:html.match(/Version (\d+\.\d+\.\d+)/)?.[1],commit=source.stamp==='prep'?JSON.parse(html).sha:source.stamp==='inventory'?html.match(/data-build="([a-f0-9]{40})"/)?.[1]:html.match(/id="buildCommit">([a-f0-9]{40})</)?.[1];if(!version||!commit)throw Error('Not stamped');const data={version,commit,checked:new Date().toISOString()};await metadata(n,data);return data}
    catch{try{const data=await metadata(n);return data?{...data,cached:true}:null}catch{return null}}
  }
  async function refresh(){

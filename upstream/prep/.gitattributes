@@ -1,0 +1,2 @@
+# Preserve generated fixture bytes and CRLF exactly across checkout platforms.
+tests/fixtures/*.csv -text

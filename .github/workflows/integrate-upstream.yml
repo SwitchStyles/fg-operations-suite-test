@@ -34,14 +34,16 @@ jobs:
         env:
           APPROVED_MODULE: ${{ inputs.module }}
           APPROVED_COMMIT: ${{ inputs.commit }}
-      - name: Verify both unchanged upstream reference suites
+      - name: Verify all unchanged upstream reference suites
         run: |
           bash scripts/reference.sh inventory
           bash scripts/reference.sh order
-      - name: Verify both integrated modules
+          bash scripts/reference.sh prep
+      - name: Verify all integrated modules
         run: |
           bash scripts/mapped.sh inventory
           bash scripts/mapped.sh order
+          bash scripts/mapped.sh prep
       - name: Preserve candidate test evidence
         uses: actions/upload-artifact@v6
         if: always()
@@ -54,9 +56,10 @@ jobs:
           include-hidden-files: true
       - name: Remove generated dependency and test directories from candidate export
         run: |
-          for module in inventory order; do
+          for module in inventory order prep; do
             rm -rf "upstream/$module/node_modules" "upstream/$module/test-results" "upstream/$module/tests/__pycache__"
-            rm -f "upstream/$module/browser-results.json"
+            rm -f "upstream/$module/browser-results.json" "upstream/$module/browser-"*.json "upstream/$module/node.log"
+            rm -rf "upstream/$module/_site" "upstream/$module/_test_site"
           done
       - uses: actions/upload-artifact@v6
         with:

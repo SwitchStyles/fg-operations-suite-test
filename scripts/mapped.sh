@@ -1,5 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "$1" = prep ]]; then
+  node scripts/map-prep.mjs
+  node scripts/fixtures.mjs
+  cd .integrated/prep
+  node --test --test-reporter=tap tests/unit.test.mjs | tee node.log
+  grep -Fx '# tests 180' node.log
+  grep -Fx '# pass 180' node.log
+  grep -Fx '# fail 0' node.log
+  grep -Fx '# skipped 0' node.log
+  for browser in chromium firefox webkit; do
+    npx playwright test --project="$browser"
+    node ../../scripts/check-count.mjs test-results/browser.json 78
+    cp test-results/browser.json "browser-$browser.json"
+  done
+  exit 0
+fi
 node scripts/map-inherited.mjs
 node tests/server.mjs > /tmp/suite-mapped-server.log 2>&1 &
 server=$!

@@ -1,0 +1,397 @@
+import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {forecast,sales} from '../scripts/fixtures.mjs';
+import {parseForecast} from '../public/import.mjs';
+import {initial,applyForecast,weekDates,ITEMS} from '../public/calculator.mjs';
+import {encodeBackup} from '../public/backup.mjs';
+const start='2030-01-07',dates=weekDates(start),base='http://127.0.0.1:4173',initialReport=forecast(),revised=forecast(start,2),saved=()=>applyForecast(initial(),parseForecast(initialReport),{mode:'new',dates});
+const nav=(p,v)=>p.locator('nav').getByRole('button',{name:v,exact:true}).click();
+const status=p=>p.locator('#status');
+async function load(p){await p.goto('./');await expect(status(p)).toHaveText('Saved locally')}
+async function file(p,selector,text,name='report.csv'){await p.locator(selector).setInputFiles({name,mimeType:name.endsWith('.json')?'application/json':'text/csv',buffer:Buffer.from(text)})}
+async function preview(p,text=initialReport){await nav(p,'Import');await file(p,'#forecast-file',text);await expect(p.locator('#preview')).toBeVisible()}
+async function apply(p){await p.locator('#apply-import').click();await expect(status(p)).toHaveText('Selected dates saved')}
+async function init(p){await load(p);await preview(p);await p.locator('#select-all').click();await apply(p)}
+async function carry(p,id,v){let loc=p.locator('#carry-'+id);await loc.fill(String(v));await loc.press('Tab');await expect(status(p)).toHaveText('Carryover saved');await expect(loc).toHaveValue(String(v))}
+async function date(p,d){await p.locator('[data-date="'+d+'"]').click();await expect(status(p)).toHaveText('Date saved')}
+async function done(p,id){await p.locator('[data-done="'+id+'"]').check();await expect(status(p)).toHaveText('Completion saved')}
+async function complete(p){for(const i of ITEMS){if(!i.fixed)await carry(p,i.id,0);await done(p,i.id)}await p.locator('#finish').click();await expect(status(p)).toHaveText('Day completed and saved')}
+async function worker(p){await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await expect.poll(()=>p.evaluate(()=>!!navigator.serviceWorker.controller)).toBeTruthy()}
+async function control(request,q){await request.get(base+'/__control?'+q)}
+test.beforeEach(async({request})=>{await control(request,'offline=0&build=browser-test-1')});
+test.afterEach(async({request})=>{await control(request,'offline=0')});
+// 8 import and replacement
+test('Import preview requires explicit 7 dates and contains 77 records',async({page:p})=>{await load(p);await preview(p);await expect(p.locator('#preview')).toContainText('77 ingredient records');await expect(p.locator('#apply-import')).toBeDisabled();await p.locator('[data-pick="'+start+'"]').check();await expect(p.locator('#apply-import')).toBeDisabled();await p.locator('#select-all').click();await apply(p);await expect(p.locator('.day-select button')).toHaveCount(7)});
+test('Malformed CSV is rejected without state mutation',async({page:p})=>{await init(p);await nav(p,'Import');await file(p,'#forecast-file',initialReport.replace('"4.5"','"-4.5"'));await expect(status(p)).toContainText('Invalid numeric');await nav(p,'Daily');await expect(p.locator('[data-build=bacon]')).toHaveText('10')});
+test('Duplicate date and product rejected',async({page:p})=>{await load(p);await nav(p,'Import');await file(p,'#forecast-file',initialReport+'\r\n'+initialReport.split('\r\n')[3]);await expect(status(p)).toContainText('Duplicate');await expect(p.locator('#preview')).toHaveCount(0)});
+test('Store mismatch blocks application',async({page:p})=>{await init(p);await preview(p,forecast(start,2,'SYNTHETIC OTHER'));await expect(p.locator('#preview')).toContainText('Store mismatch');await expect(p.locator('#apply-import')).toBeDisabled()});
+test('Single replacement preserves carryover and adjacent days',async({page:p})=>{await init(p);await carry(p,'beef',1.25);await preview(p,revised);await p.locator('[data-pick="'+start+'"]').check();await apply(p);await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-build=bacon]')).toHaveText('14.4444');await date(p,dates[1]);await expect(p.locator('[data-build=bacon]')).toHaveText('12.2222')});
+test('Multiple selected dates only; history records replacement',async({page:p})=>{await init(p);await preview(p,revised);for(const d of [dates[1],dates[4]])await p.locator('[data-pick="'+d+'"]').check();await apply(p);await expect(p.locator('[data-build=bacon]')).toHaveText('10');await date(p,dates[1]);await expect(p.locator('[data-build=bacon]')).toHaveText('16.6667');await nav(p,'History');await expect(p.locator('summary').filter({hasText:'Forecast replaced'})).toHaveCount(2)});
+test('Completed day needs explicit reopening',async({page:p})=>{await init(p);await complete(p);await preview(p,revised);await p.locator('[data-pick="'+start+'"]').check();await p.locator('#apply-import').click();await expect(status(p)).toContainText('explicit reopening');await p.locator('[data-reopen="'+start+'"]').check();await apply(p);await expect(p.locator('#carry-beef')).toBeEnabled();await nav(p,'History');await expect(p.locator('summary').filter({hasText:'reopened'})).toHaveCount(1)});
+test('New non-overlapping week preserves old week',async({page:p})=>{await init(p);await preview(p,forecast('2030-01-14'));await p.locator('#select-all').click();await apply(p);await expect(p.locator('#week-select option')).toHaveCount(2);await p.locator('#week-select').selectOption(start);await expect(p.locator('[data-build=bacon]')).toHaveText('10')});
+// 8 daily and weekly
+test('Beef weight, buffer and fractional carryover',async({page:p})=>{await init(p);await expect(p.locator('[data-build=beef]')).toHaveText('3');await carry(p,'beef',1.25);await expect(p.locator('[data-prep=beef]')).toHaveText('2')});
+test('Bacon zero and lettuce wrap fixed two heads',async({page:p})=>{await init(p);await expect(p.locator('#carry-bacon')).toBeDisabled();await expect(p.locator('[data-prep=bacon]')).toHaveText('10');await expect(p.locator('#carry-wraps')).toBeDisabled();await expect(p.locator('[data-prep=wraps]')).toHaveText('2');await expect(p.locator('[data-build=lettuce]')).toHaveText('7')});
+test('AM and PM potatoes preserve split',async({page:p})=>{await init(p);await expect(p.locator('[data-build=potatoAM]')).toHaveText('3');await expect(p.locator('[data-build=potatoPM]')).toHaveText('1');await carry(p,'potatoAM',1);await expect(p.locator('[data-prep=potatoAM]')).toHaveText('2')});
+test('Blank carryover assumes zero and excess clamps',async({page:p})=>{await init(p);await expect(p.locator('[data-prep=cheese]')).toHaveText('2');await expect(p.locator('[data-done=cheese]')).toBeEnabled();await expect(p.locator('[data-done=cheese]')).not.toBeChecked();await carry(p,'cheese',9);await expect(p.locator('[data-prep=cheese]')).toHaveText('0')});
+test('Buffer applies to selected date only',async({page:p})=>{await init(p);await nav(p,'Settings');await p.locator('#buffer').fill('2');await p.locator('#buffer-current').check();await p.locator('#save-buffer').click();await expect(status(p)).toHaveText('Buffer saved');await nav(p,'Daily');await expect(p.locator('[data-build=beef]')).toHaveText('4');await date(p,dates[1]);await expect(p.locator('[data-build=beef]')).toHaveText('3.0577')});
+test('Weekly rows and numeric assumed-zero totals',async({page:p})=>{await init(p);await nav(p,'Week');await expect(p.locator('tbody tr')).toHaveCount(14);await expect(p.locator('tbody tr').filter({hasText:'Ground beef'}).locator('td').first()).toHaveText('3');await expect(p.locator('h2')).toHaveText('Weekly build-to');await p.locator('#week-prep').click();await expect(p.locator('tbody tr').filter({hasText:'Lettuce wraps'}).locator('td').last()).toHaveText('14');await expect(p.locator('tbody tr').filter({hasText:'Ground beef'}).locator('td').last()).toHaveText('27')});
+test('Sales display only does not change prep',async({page:p})=>{await init(p);await nav(p,'Import');await file(p,'#sales-file',sales());await expect(p.locator('#preview')).toContainText('7 daily sales amounts');await p.locator('#select-all').click();await apply(p);await expect(p.locator('#app')).toContainText('$1,000.00');await expect(p.locator('[data-build=beef]')).toHaveText('3')});
+test('Weekly CSV export preserves header and assumed-zero amounts',async({page:p})=>{await init(p);await nav(p,'Week');const b=p.waitForEvent('download');await p.locator('#csv').click();const buildDownload=await b;expect(buildDownload.suggestedFilename()).toBe('prep-week-'+start+'-build.csv');expect(readFileSync(await buildDownload.path(),'utf8')).toContain('"Ground beef","cases","3"');await p.locator('#week-prep').click();const d=p.waitForEvent('download');await p.locator('#csv').click();const download=await d;expect(download.suggestedFilename()).toBe('prep-week-'+start+'-prep.csv');const content=readFileSync(await download.path(),'utf8');expect(content).toContain('"Ground beef","cases","3","4","4","4","4","4","4","27"');expect(content).toContain('"Lettuce wraps","heads","2","2","2","2","2","2","2","14"')});
+// 8 persistence, backup and history
+test('Reload retains carry and selected day',async({page:p})=>{await init(p);await carry(p,'beef',1.5);await date(p,dates[2]);await p.reload();await expect(status(p)).toHaveText('Saved locally');await expect(p.locator('[data-date="'+dates[2]+'"]')).toHaveAttribute('aria-pressed','true');await date(p,start);await expect(p.locator('#carry-beef')).toHaveValue('1.5')});
+test('Completed day persists and locks inputs',async({page:p})=>{await init(p);await complete(p);await p.reload();await expect(p.locator('#app')).toContainText('Completed and locked');await expect(p.locator('#carry-beef')).toBeDisabled();await nav(p,'History');await expect(p.locator('summary').filter({hasText:'completed'})).toHaveCount(1)});
+test('Restore synthetic compatible backup and preserve snapshot',async({page:p})=>{await init(p);await carry(p,'beef',2);await nav(p,'Settings');p.on('dialog',d=>d.accept());let s=saved();s.days[start].onHand.beef=.5;await file(p,'#restore-file',JSON.stringify(encodeBackup(s)),'prep.json');await expect(status(p)).toHaveText('Backup restored');await nav(p,'Daily');await expect(p.locator('#carry-beef')).toHaveValue('0.5');await nav(p,'Settings');await p.locator('#recover').click();await expect(status(p)).toHaveText('Recovery restored');await nav(p,'Daily');await expect(p.locator('#carry-beef')).toHaveValue('2')});
+test('Invalid backup module rejects and preserves data',async({page:p})=>{await init(p);await carry(p,'beef',1);await nav(p,'Settings');await file(p,'#restore-file',JSON.stringify({...encodeBackup(saved()),module:'order'}),'bad.json');await expect(status(p)).toContainText('Incompatible');await nav(p,'Daily');await expect(p.locator('#carry-beef')).toHaveValue('1')});
+test('Backup export includes saved state',async({page:p})=>{await init(p);await carry(p,'beef',1.25);await nav(p,'Settings');const d=p.waitForEvent('download');await p.locator('#backup').click();const download=await d;const data=JSON.parse(readFileSync(await download.path(),'utf8'));expect(data.module).toBe('prep');expect(data.schema).toBe(1);expect(data.data.days[start].onHand.beef).toBe(1.25)});
+test('Duplicate restore rejected without revision change',async({page:p})=>{await init(p);await nav(p,'Settings');const before=await p.locator('#storage-revision').innerText();await file(p,'#restore-file',JSON.stringify(encodeBackup(saved())),'same.json');await expect(status(p)).toContainText('already imported');await expect(p.locator('#storage-revision')).toHaveText(before)});
+test('Cross-tab stale write blocked, newest data preserved',async({page:p,context})=>{await init(p);const other=await context.newPage();await load(other);await carry(p,'beef',1);await other.locator('#carry-beef').fill('9');await other.locator('#carry-beef').press('Tab');await expect(status(other)).toContainText('Newer data exists');await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('1')});
+test('Forecast cancellation never changes storage',async({page:p})=>{await init(p);await preview(p,revised);await p.locator('[data-pick="'+start+'"]').check();await p.locator('#cancel-import').click();await expect(status(p)).toContainText('No data changed');await nav(p,'Daily');await expect(p.locator('[data-build=bacon]')).toHaveText('10')});
+// 8 offline, installation, responsive and update
+test('Manifest and local icon resources are installable',async({page:p,request})=>{await load(p);let m=await (await request.get('manifest.webmanifest')).json();expect(m.scope).toBe('./');expect(m.display).toBe('standalone');expect(m.icons.length).toBe(3);await expect(p.locator('link[rel=apple-touch-icon]')).toHaveAttribute('href','./icon-180.png');for(const i of m.icons)expect((await request.get(i.src)).ok()).toBeTruthy()});
+test('Offline reload and persisted entry',async({page:p,request})=>{await init(p);await worker(p);await control(request,'offline=1');await p.reload();await expect(status(p)).toHaveText('Saved locally');await carry(p,'beef',1.5);await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('1.5');await expect(p.locator('[data-prep=beef]')).toHaveText('2')});
+test('Offline CSV import with downloaded fixture',async({page:p,request})=>{await load(p);await worker(p);await control(request,'offline=1');await preview(p);await p.locator('#select-all').click();await apply(p);await expect(p.locator('[data-prep=bacon]')).toHaveText('10')});
+test('Service worker cache scope preserves unrelated cache',async({page:p})=>{await load(p);await worker(p);await p.evaluate(async()=>{await caches.open('unrelated-test-calculator')});const keys=await p.evaluate(()=>caches.keys());expect(keys).toContain('unrelated-test-calculator');expect(keys.some(k=>k==='fg-prep-production-assets-browser-test-1')).toBeTruthy()});
+test('Mobile width and navigability',async({page:p})=>{await p.setViewportSize({width:320,height:568});await init(p);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await nav(p,'Week');expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await nav(p,'Settings');await expect(p.locator('#buffer')).toBeVisible()});
+test('Light dark system theme persists',async({page:p})=>{await load(p);await nav(p,'Settings');await p.locator('#theme').selectOption('dark');await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await p.reload();await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await nav(p,'Settings');await p.locator('#theme').selectOption('light');await expect(p.locator('html')).toHaveAttribute('data-theme','light');await p.emulateMedia({colorScheme:'dark'});await p.locator('#theme').selectOption('system');await expect(p.locator('html')).toHaveAttribute('data-theme','dark')});
+test('Stamped update waits for consent and preserves data',async({page:p,request})=>{test.setTimeout(90000);await init(p);await worker(p);await carry(p,'beef',1.25);await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('browser-test-1');await expect(p.locator('#update')).not.toBeVisible();await control(request,'build=browser-test-2');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});await expect(p.locator('#build-sha')).toHaveText('browser-test-1');p.on('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await expect(p.locator('#carry-beef')).toHaveValue('1.25');await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('browser-test-2');await control(request,'build=browser-test-3');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});await expect(p.locator('#build-sha')).toHaveText('browser-test-2');await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await expect(p.locator('#carry-beef')).toHaveValue('1.25');await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('browser-test-3');expect(await p.evaluate(()=>caches.keys())).toContain('fg-prep-production-assets-browser-test-3');expect(await p.evaluate(()=>caches.keys())).not.toContain('fg-prep-production-assets-browser-test-2')});
+test('Print-ready weekly view and diagnostics stamp',async({page:p})=>{await init(p);await nav(p,'Week');await expect(p.locator('#print')).toBeVisible();await p.emulateMedia({media:'print'});await expect(p.locator('nav')).not.toBeVisible();await expect(p.locator('table')).toBeVisible();await expect(p.locator('h2')).toHaveText('Weekly build-to');await expect(p.locator('tbody tr').filter({hasText:'Ground beef'}).locator('td').first()).toHaveText('3');await p.emulateMedia({media:'screen'});await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('browser-test-1');await expect(p.locator('#app')).toContainText('fg-standalone-production-module-prep')});
+
+// 8 Revision 3 entry, completion and navigation scenarios
+test('Blank fields immediately calculate all 11 editable items without completing any',async({page:p})=>{await init(p);const fields=p.locator('#carry-form input[type=number]:enabled');await expect(fields).toHaveCount(11);for(const i of ITEMS.filter(i=>!i.fixed)){await expect(p.locator('#carry-'+i.id)).toHaveValue('');await expect(p.locator('[data-prep='+i.id+']')).toHaveText(String(Math.ceil(Number((await p.locator('[data-build='+i.id+']').innerText()).replaceAll(',','')))));await expect(p.locator('[data-done='+i.id+']')).not.toBeChecked()}await expect(p.locator('#finish')).toBeDisabled()});
+test('Tab Shift Tab and Enter traverse only editable on-hand fields',async({page:p})=>{await init(p);const ids=ITEMS.filter(i=>!i.fixed).map(i=>i.id);await p.locator('#carry-'+ids[0]).focus();for(const id of ids.slice(1)){await p.keyboard.press('Tab');await expect(p.locator('#carry-'+id)).toBeFocused()}for(const id of ids.slice(0,-1).reverse()){await p.keyboard.press('Shift+Tab');await expect(p.locator('#carry-'+id)).toBeFocused()}await p.keyboard.press('Enter');await expect(p.locator('#carry-'+ids[1])).toBeFocused();await p.keyboard.press('Shift+Enter');await expect(p.locator('#carry-'+ids[0])).toBeFocused()});
+test('Rapid typing saves without replacing focused input or changing selection target',async({page:p})=>{await init(p);const loc=p.locator('#carry-beef');await loc.focus();await loc.evaluate(el=>{window.originalCarry=el;window.originalScroll=scrollY});await p.keyboard.type('1.25');await expect(loc).toBeFocused();await expect(loc).toHaveValue('1.25');await expect(p.locator('[data-prep=beef]')).toHaveText('2');await expect(status(p)).toHaveText('Carryover saved');expect(await loc.evaluate(el=>el===window.originalCarry)).toBeTruthy();expect(await p.evaluate(()=>scrollY===window.originalScroll)).toBeTruthy();await p.keyboard.press('Enter');await expect(p.locator('#carry-dogs')).toBeFocused();await p.locator('#carry-dogs').fill('4');await expect(status(p)).toHaveText('Carryover saved');await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('#carry-dogs')).toHaveValue('4')});
+test('No prep on hand buttons set explicit zero only for the selected item',async({page:p})=>{await init(p);await carry(p,'beef',2);await carry(p,'cheese',1);await expect(p.locator('[data-zero]')).toHaveCount(11);await p.locator('[data-zero=beef]').click();await expect(status(p)).toHaveText('Carryover saved');await expect(p.locator('#carry-beef')).toHaveValue('0');await expect(p.locator('[data-prep=beef]')).toHaveText('3');await expect(p.locator('#carry-cheese')).toHaveValue('1');await expect(p.locator('[data-done=beef]')).not.toBeChecked();await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('0');await date(p,dates[1]);await expect(p.locator('#carry-beef')).toHaveValue('')});
+test('Clear field restores zero and resets only altered completion',async({page:p})=>{await init(p);await carry(p,'beef',1);await done(p,'beef');await done(p,'cheese');await p.locator('#carry-beef').fill('');await expect(status(p)).toHaveText('Carryover saved');await expect(p.locator('[data-prep=beef]')).toHaveText('3');await expect(p.locator('[data-done=beef]')).not.toBeChecked();await expect(p.locator('[data-done=cheese]')).toBeChecked();await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('');await expect(p.locator('[data-done=cheese]')).toBeChecked()});
+test('Blank completion remains independent and completed days lock zero actions',async({page:p})=>{await init(p);for(const i of ITEMS)await done(p,i.id);await expect(p.locator('#completion-count')).toHaveText('13 of 13 items complete');await p.locator('#finish').click();await expect(status(p)).toHaveText('Day completed and saved');await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('');await expect(p.locator('[data-prep=beef]')).toHaveText('3');await expect(p.locator('[data-zero=beef]')).toBeDisabled();await expect(p.locator('[data-done=beef]')).toBeDisabled();await nav(p,'History');await p.locator('summary').filter({hasText:'completed'}).click();await expect(p.locator('details[open]')).toContainText('0 (assumed)')});
+test('Pending rapid edits survive immediate navigation and backup',async({page:p})=>{await init(p);await p.locator('#carry-cheese').fill('1');await p.locator('#carry-beef').fill('2');await p.locator('#carry-dogs').fill('3');await nav(p,'Settings');const d=p.waitForEvent('download');await p.locator('#backup').click();const data=JSON.parse(readFileSync(await (await d).path(),'utf8')).data.days[start];expect([data.onHand.cheese,data.onHand.beef,data.onHand.dogs]).toEqual([1,2,3]);await nav(p,'Daily');await expect(p.locator('#carry-dogs')).toHaveValue('3')});
+test('Keyboard completion mode provides access without polluting normal entry order',async({page:p})=>{await init(p);await p.locator('#completion-mode').click();await expect(p.locator('[data-done=bacon]')).toBeFocused();await p.keyboard.press('Space');await expect(p.locator('[data-done=bacon]')).toBeChecked();await p.keyboard.press('Tab');await expect(p.locator('[data-done=cheese]')).toBeFocused();await p.keyboard.press('Tab');await expect(p.locator('[data-zero=cheese]')).toBeFocused();await p.keyboard.press('Enter');await expect(p.locator('#carry-cheese')).toHaveValue('0');await p.locator('#carry-cheese').focus();await p.keyboard.press('Tab');await expect(p.locator('#carry-peppers')).toBeFocused();await expect(p.locator('[data-done=cheese]')).not.toBeChecked()});
+
+// 12 Revision 4 visual, navigation, viewport and persistence scenarios.
+const contextStrip=p=>p.locator('#entry-context');
+async function shrinkKeyboard(p,id,height=430){
+ await p.locator('#carry-'+id).focus();
+ await p.setViewportSize({width:390,height});
+ await expect(contextStrip(p)).toBeVisible();
+ await expect(p.locator('#bottomNav')).toBeHidden();
+}
+async function visibleWithKeyboard(p,id,includeNext){
+ await expect.poll(()=>p.evaluate(({id,includeNext})=>{
+  const vv=window.visualViewport,top=(vv?.offsetTop??0)+document.querySelector('#entry-context').getBoundingClientRect().height,bottom=(vv?.offsetTop??0)+(vv?.height??innerHeight);
+  const input=document.querySelector('#carry-'+id),title=input.closest('.item').querySelector('h3'),rects=[input.getBoundingClientRect(),title.getBoundingClientRect()];
+  if(includeNext)rects.push(document.querySelector('[data-item="'+includeNext+'"] h3').getBoundingClientRect());
+  return rects.every(r=>r.top>=top-2&&r.bottom<=bottom+2)&&document.activeElement===input;
+ },{id,includeNext})).toBeTruthy();
+}
+test('Revision 4 numeric and select inputs are at least 16px and manual zoom stays enabled',async({page:p})=>{
+ await init(p);
+ expect(await p.locator('input[type=number],select').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=16))).toBeTruthy();
+ const meta=await p.locator('meta[name=viewport]').getAttribute('content');expect(meta).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:[, ]|$)/i);
+ await nav(p,'Settings');expect(await p.locator('#buffer,#theme').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=16))).toBeTruthy();
+});
+test('Revision 4 bottom tabs show icon plus label, preserve navigation and active tab',async({page:p})=>{
+ await init(p);const n=p.locator('#bottomNav');await expect(n.locator('button')).toHaveCount(5);await expect(n.locator('button svg')).toHaveCount(5);
+ expect(await n.evaluate(el=>getComputedStyle(el).position)).toBe('fixed');
+ for(const [label,heading] of [['Week','Weekly build-to'],['Import','Import forecast'],['History','Prep history'],['Settings','Settings'],['Daily','Daily prep']]){
+  await nav(p,label);await expect(n.getByRole('button',{name:label,exact:true})).toHaveAttribute('aria-current','page');await expect(n.locator('[aria-current=page]')).toHaveCount(1);await expect(p.locator('#app h2').first()).toHaveText(heading);
+ }
+});
+test('Revision 4 corner appearance toggle persists and preserves entries and completion',async({page:p})=>{
+ await p.emulateMedia({colorScheme:'light'});await init(p);await carry(p,'beef',1.25);await done(p,'beef');
+ const toggle=p.locator('#themeToggle');await expect(toggle).toHaveAccessibleName('Switch to dark mode');const geometry=await toggle.evaluate(el=>({r:el.getBoundingClientRect().right,w:el.getBoundingClientRect().width,header:el.closest('header').getBoundingClientRect().right}));expect(geometry.w).toBeGreaterThanOrEqual(44);expect(geometry.header-geometry.r).toBeLessThan(28);
+ await toggle.click();await expect(status(p)).toHaveText('Appearance saved');await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(toggle).toHaveAccessibleName('Switch to light mode');await p.reload();await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-done=beef]')).toBeChecked();
+});
+test('Revision 4 system appearance remains selectable and corner toggle follows resolved theme',async({page:p})=>{
+ await load(p);await nav(p,'Settings');await p.emulateMedia({colorScheme:'dark'});await p.locator('#theme').selectOption('system');await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(p.locator('#themeToggle')).toHaveAccessibleName('Switch to light mode');
+ await p.emulateMedia({colorScheme:'light'});await expect(p.locator('html')).toHaveAttribute('data-theme','light');await expect(p.locator('#themeToggle')).toHaveAccessibleName('Switch to dark mode');await p.locator('#themeToggle').click();await expect(p.locator('#theme')).toHaveValue('dark');await expect(p.locator('html')).toHaveAttribute('data-theme','dark');
+});
+test('Revision 4 reduced viewport hides bottom navigation and restores it on blur',async({page:p})=>{
+ await init(p);await expect(p.locator('#bottomNav')).toBeVisible();await shrinkKeyboard(p,'beef');await expect(p.locator('#entry-current')).toHaveText('Ground beef');await expect(p.locator('#entry-next')).toHaveText('Hot dogs');
+ await p.locator('#carry-beef').blur();await expect(contextStrip(p)).toBeHidden();await expect(p.locator('#bottomNav')).toBeVisible();await p.setViewportSize({width:390,height:844});await nav(p,'Week');await expect(p.locator('#app h2')).toHaveText('Weekly build-to');
+});
+test('Revision 4 current and next names follow forward and backward focus including last editable item',async({page:p})=>{
+ await init(p);await shrinkKeyboard(p,'cheese');const items=ITEMS.filter(i=>!i.fixed);
+ for(let i=0;i<items.length;i++){const id=items[i].id;await expect(p.locator('#carry-'+id)).toBeFocused();await expect(p.locator('#entry-current')).toHaveText(items[i].name);await expect(p.locator('#entry-next')).toHaveText(items[i+1]?.name??'End of prep entries');if(i<items.length-1)await p.keyboard.press('Tab')}
+ for(let i=items.length-2;i>=0;i--){await p.keyboard.press('Shift+Tab');await expect(p.locator('#carry-'+items[i].id)).toBeFocused();await expect(p.locator('#entry-current')).toHaveText(items[i].name)}
+});
+test('Revision 4 focused item name and numeric field remain visible above reduced viewport edge',async({page:p})=>{
+ await init(p);await shrinkKeyboard(p,'beef',360);await visibleWithKeyboard(p,'beef');await p.keyboard.press('Enter');await visibleWithKeyboard(p,'dogs');await p.keyboard.press('Shift+Enter');await visibleWithKeyboard(p,'beef');await p.locator('#carry-potatoPM').focus();await visibleWithKeyboard(p,'potatoPM');
+});
+test('Revision 4 next card heading also visible when the reduced viewport can fit it',async({page:p})=>{
+ await init(p);await shrinkKeyboard(p,'beef',520);await visibleWithKeyboard(p,'beef','dogs');await p.keyboard.press('Tab');await visibleWithKeyboard(p,'dogs','jalapenos');await expect(p.locator('#entry-current')).toHaveText('Hot dogs');
+});
+test('Revision 4 typing in keyboard viewport retains input node and settled scroll position',async({page:p})=>{
+ await init(p);await shrinkKeyboard(p,'beef');await visibleWithKeyboard(p,'beef');await p.waitForTimeout(350);
+ const field=p.locator('#carry-beef');await field.evaluate(el=>{window.r4Input=el;window.r4Scroll=scrollY});await p.keyboard.type('1.25');await expect(status(p)).toHaveText('Carryover saved');await expect(field).toHaveValue('1.25');await expect(field).toBeFocused();await expect(p.locator('[data-prep=beef]')).toHaveText('2');expect(await field.evaluate(el=>el===window.r4Input&&Math.abs(scrollY-window.r4Scroll)<=2)).toBeTruthy();
+});
+test('Revision 4 narrow and desktop widths have no horizontal overflow and footer controls clear bottom tabs',async({page:p})=>{
+ await p.setViewportSize({width:320,height:568});await init(p);
+ for(const width of [320,390,1024]){
+  await p.setViewportSize({width,height:width===1024?768:568});
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  expect(await p.evaluate(()=>document.querySelector('#completion-mode').getBoundingClientRect().bottom<=document.querySelector('#bottomNav').getBoundingClientRect().top)).toBeTruthy();
+  expect(await p.locator('#bottomNav button').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height>=44))).toBeTruthy();
+ }
+});
+test('Revision 4 offline keyboard entry and theme preserve local data after reload',async({page:p,request})=>{
+ await init(p);await worker(p);await p.emulateMedia({colorScheme:'light'});await p.locator('#themeToggle').click();await expect(status(p)).toHaveText('Appearance saved');await control(request,'offline=1');
+ await shrinkKeyboard(p,'beef');await p.locator('#carry-beef').fill('1.25');await p.keyboard.press('Enter');await expect(p.locator('#carry-dogs')).toBeFocused();await p.locator('#carry-dogs').fill('4');await expect(status(p)).toHaveText('Carryover saved');
+ await p.setViewportSize({width:390,height:844});await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('#carry-dogs')).toHaveValue('4');await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(p.locator('#bottomNav')).toBeVisible();
+});
+test('Revision 4 stamped update keeps explicit and blank carryover completion and selected appearance',async({page:p,request})=>{
+ test.setTimeout(90000);await init(p);await worker(p);await carry(p,'beef',1.25);await done(p,'cheese');await p.emulateMedia({colorScheme:'light'});await p.locator('#themeToggle').click();await expect(status(p)).toHaveText('Appearance saved');
+ await nav(p,'Settings');await expect(p.locator('#app')).toContainText('Version 1.0.0');await control(request,'build=browser-test-r4');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});p.on('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});
+ await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('#carry-cheese')).toHaveValue('');await expect(p.locator('[data-done=cheese]')).toBeChecked();await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(p.locator('#bottomNav')).toBeVisible();await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('browser-test-r4');
+});
+
+// 8 Revision 5 scroll priority regressions. Resize the real browser viewport to
+// model keyboard/toolbar changes; observe actual application scrollBy calls.
+async function settledKeyboard(p,id,height=430){
+ await shrinkKeyboard(p,id,height);await visibleWithKeyboard(p,id);await p.waitForTimeout(200);
+}
+async function trackReveals(p){
+ await p.evaluate(()=>{window.r5ScrollCalls=0;const original=window.scrollBy;if(!window.r5Wrapped){window.r5Wrapped=true;window.scrollBy=function(...args){window.r5ScrollCalls++;return original.apply(window,args)}}});
+}
+const scrollYOf=p=>p.evaluate(()=>scrollY);
+const revealCalls=p=>p.evaluate(()=>window.r5ScrollCalls);
+async function manualPosition(p,delta){
+ return p.evaluate(delta=>{window.scrollTo(0,scrollY+delta);return scrollY},delta);
+}
+async function gesture(p,type='touchmove'){
+ await p.evaluate(type=>document.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})),type);
+}
+async function assertManualPosition(p,position){
+ await p.waitForTimeout(380);
+ expect(Math.abs((await scrollYOf(p))-position)).toBeLessThanOrEqual(2);
+}
+test('Revision 5 real wheel scrolling works in both directions while numeric entry stays focused',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await trackReveals(p);
+ const before=await scrollYOf(p);await p.mouse.move(20,180);await p.mouse.wheel(0,320);
+ await expect.poll(()=>scrollYOf(p)).toBeGreaterThan(before+100);await p.waitForTimeout(220);const down=await scrollYOf(p);await assertManualPosition(p,down);
+ await p.mouse.wheel(0,-220);await expect.poll(()=>scrollYOf(p)).toBeLessThan(down-70);await p.waitForTimeout(220);const up=await scrollYOf(p);await assertManualPosition(p,up);
+ expect(await revealCalls(p)).toBe(0);await expect(p.locator('#carry-beef')).toBeFocused();await expect(p.locator('#entry-current')).toHaveText('Ground beef');
+});
+test('Revision 5 viewport resize after manual scroll never rearms automatic positioning',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await trackReveals(p);await gesture(p);const start=await scrollYOf(p);const moved=await manualPosition(p,400);expect(moved).toBeGreaterThan(start+100);
+ for(const height of [410,450,425,460,430]){
+  await p.setViewportSize({width:390,height});await p.waitForTimeout(60);
+  await expect(p.locator('#entry-current')).toHaveText('Ground beef');await expect(p.locator('#bottomNav')).toBeHidden();
+ }
+ const afterNativeResize=await scrollYOf(p);await assertManualPosition(p,afterNativeResize);
+ expect(await revealCalls(p)).toBe(0);await expect(p.locator('#carry-beef')).toBeFocused();
+});
+test('Revision 5 touch gesture before keyboard opening cancels initial focus reveal',async({page:p})=>{
+ await init(p);await p.locator('#carry-beef').focus();await trackReveals(p);await gesture(p,'touchstart');
+ await p.setViewportSize({width:390,height:430});await expect(contextStrip(p)).toBeVisible();await gesture(p,'touchmove');
+ const start=await scrollYOf(p),moved=await manualPosition(p,380);expect(moved).toBeGreaterThan(start+100);
+ await assertManualPosition(p,moved);expect(await revealCalls(p)).toBe(0);await expect(p.locator('#carry-beef')).toBeFocused();
+});
+test('Revision 5 manual pointer movement cancels delayed alignment during keyboard animation',async({page:p})=>{
+ await init(p);await p.locator('#carry-beef').focus();await trackReveals(p);await p.setViewportSize({width:390,height:510});
+ // Gesture occurs as resize notifications arrive; subsequent shrink cannot request a second reveal.
+ const atGesture=await p.evaluate(()=>{document.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch',bubbles:true,cancelable:true}));document.dispatchEvent(new Event('touchmove',{bubbles:true}));return window.r5ScrollCalls});
+ await p.setViewportSize({width:390,height:430});await expect(contextStrip(p)).toBeVisible();
+ const moved=await manualPosition(p,380);await assertManualPosition(p,moved);
+ expect(await revealCalls(p)).toBe(atGesture); // No app-driven reveal after the gesture.
+ const old=await revealCalls(p);await p.setViewportSize({width:390,height:410});await p.waitForTimeout(380);expect(await revealCalls(p)).toBe(old);await expect(p.locator('#carry-beef')).toBeFocused();
+});
+test('Revision 5 deliberate Next and Previous rearm one reveal after manual scrolling',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await trackReveals(p);await gesture(p);await manualPosition(p,350);
+ await p.keyboard.press('Enter');await visibleWithKeyboard(p,'dogs');await expect(p.locator('#entry-current')).toHaveText('Hot dogs');await expect(p.locator('#entry-next')).toHaveText('Jalapeños');
+ expect(await revealCalls(p)).toBeLessThanOrEqual(1);const first=await revealCalls(p);
+ await gesture(p);await manualPosition(p,300);await p.keyboard.press('Shift+Enter');await visibleWithKeyboard(p,'beef');expect((await revealCalls(p))-first).toBeLessThanOrEqual(1);
+ const last=await revealCalls(p);await p.setViewportSize({width:390,height:445});await p.waitForTimeout(380);expect(await revealCalls(p)).toBe(last);
+});
+test('Revision 5 passive viewport updates retain item context nodes and stable keyboard inset',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await trackReveals(p);
+ await p.evaluate(()=>{const strip=document.querySelector('#entry-context');window.r5Current=strip.querySelector('#entry-current').firstChild;window.r5Next=strip.querySelector('#entry-next').firstChild;window.r5Inset=document.documentElement.style.getPropertyValue('--keyboard-inset');window.r5ContextMutations=0;new MutationObserver(records=>{window.r5ContextMutations+=records.length}).observe(strip,{childList:true,characterData:true,subtree:true})});
+ await gesture(p);await manualPosition(p,340);
+ for(const h of [420,450,430]){await p.setViewportSize({width:390,height:h});await p.evaluate(()=>window.visualViewport?.dispatchEvent(new Event('scroll')))}
+ await p.waitForTimeout(380);
+ expect(await p.evaluate(()=>window.r5ContextMutations===0&&document.querySelector('#entry-current').firstChild===window.r5Current&&document.querySelector('#entry-next').firstChild===window.r5Next&&document.documentElement.style.getPropertyValue('--keyboard-inset')===window.r5Inset)).toBeTruthy();
+ expect(await revealCalls(p)).toBe(0);await expect(contextStrip(p)).toBeVisible();await expect(p.locator('#bottomNav')).toBeHidden();
+});
+test('Revision 5 swipe beginning on zero shortcut is not prevented or mistaken for a tap',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await p.locator('#carry-beef').fill('1.25');await expect(status(p)).toHaveText('Carryover saved');await trackReveals(p);
+ const allowed=await p.locator('[data-zero=beef]').evaluate(el=>el.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch',bubbles:true,cancelable:true})));
+ expect(allowed).toBeTruthy();await gesture(p);const moved=await manualPosition(p,300);await assertManualPosition(p,moved);expect(await revealCalls(p)).toBe(0);
+ await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('#carry-beef')).toBeFocused();await expect(p.locator('[data-done=beef]')).not.toBeChecked();
+});
+test('Revision 5 manual scroll preserves entry and autosave; renewed keyboard session reveals correctly',async({page:p})=>{
+ await init(p);await settledKeyboard(p,'beef');await trackReveals(p);const field=p.locator('#carry-beef');
+ await field.evaluate(el=>{window.r5Input=el});await gesture(p);const moved=await manualPosition(p,330);await assertManualPosition(p,moved);await p.keyboard.type('1.25');await expect(status(p)).toHaveText('Carryover saved');await expect(field).toHaveValue('1.25');await expect(field).toBeFocused();expect(await field.evaluate(el=>el===window.r5Input)).toBeTruthy();const afterTyping=await scrollYOf(p);await assertManualPosition(p,afterTyping);expect(await revealCalls(p)).toBe(0);
+ await field.blur();await expect(p.locator('#bottomNav')).toBeVisible();await expect(contextStrip(p)).toBeHidden();await p.setViewportSize({width:390,height:844});await settledKeyboard(p,'dogs');await expect(p.locator('#entry-current')).toHaveText('Hot dogs');await p.locator('#carry-dogs').fill('4');await expect(status(p)).toHaveText('Carryover saved');await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('#carry-dogs')).toHaveValue('4');
+});
+
+// Revision 6: 12 additional browser scenarios (36 executions).
+const rollStart=dates[3],rollDates=weekDates(rollStart),newRollDates=rollDates.slice(4);
+const addOverlap=async(p)=>{await preview(p,forecast(rollStart,2));await apply(p)};
+const reportSelect=async(p,d)=>{await p.locator('#week-select').selectOption(d);await expect(status(p)).toHaveText('Week saved')};
+test('Revision 6 overlap preview adds the three new dates without selecting existing dates',async({page:p})=>{
+ await init(p);await preview(p,forecast(rollStart,2));await expect(p.locator('#preview')).toContainText('3 new dates will be added');
+ for(const d of newRollDates){await expect(p.locator('[data-pick="'+d+'"]')).toBeChecked();await expect(p.locator('[data-pick="'+d+'"]')).toBeDisabled()}
+ for(const d of rollDates.slice(0,4))await expect(p.locator('[data-pick="'+d+'"]')).not.toBeChecked();
+ await apply(p);await expect(p.locator('#week-select option')).toHaveCount(2);await expect(p.locator('#week-select')).toHaveValue(rollStart);await date(p,newRollDates[0]);await expect(p.locator('#carry-beef')).toHaveValue('');
+});
+test('Revision 6 overlap selectively replaces one date and retains carryover and neighboring days',async({page:p})=>{
+ await init(p);await date(p,dates[4]);await carry(p,'beef',1.25);await done(p,'beef');const old=await p.locator('[data-build=beef]').innerText();
+ await preview(p,forecast(rollStart,2));await p.locator('[data-pick="'+dates[4]+'"]').check();await apply(p);await date(p,dates[4]);await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-done=beef]')).not.toBeChecked();expect(await p.locator('[data-build=beef]').innerText()).not.toBe(old);await expect(p.locator('#week-select')).toHaveValue(rollStart);await reportSelect(p,start);await expect(p.locator('[data-build=bacon]')).toHaveText('10');await nav(p,'History');await expect(p.locator('summary').filter({hasText:'Forecast replaced'})).toHaveCount(1);
+});
+test('Revision 6 completed overlapping day protected unless explicitly reopened',async({page:p})=>{
+ await init(p);await date(p,dates[4]);await complete(p);await preview(p,forecast(rollStart,2));await p.locator('[data-pick="'+dates[4]+'"]').check();await p.locator('#apply-import').click();await expect(status(p)).toContainText('explicit reopening');await p.locator('[data-pick="'+dates[4]+'"]').uncheck();await apply(p);await date(p,dates[4]);await expect(p.locator('#carry-beef')).toBeDisabled();await expect(p.locator('#app')).toContainText('Completed and locked');
+});
+test('Revision 6 import cancellation leaves existing records and report count unchanged',async({page:p})=>{
+ await init(p);await carry(p,'beef',1.25);await preview(p,forecast(rollStart,2));await p.locator('#cancel-import').click();await nav(p,'Daily');await expect(p.locator('#week-select option')).toHaveCount(1);await expect(p.locator('#carry-beef')).toHaveValue('1.25');
+});
+test('Revision 6 current local date opens rolling seven days and missing days are explicit',async({page:p})=>{
+ await p.clock.setFixedTime(new Date(2030,0,10,12));await init(p);await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-pressed','true');await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-current','date');await expect(p.locator('.day-select button')).toHaveCount(7);await expect(p.locator('[data-date="'+newRollDates[0]+'"]')).toBeDisabled();
+ await nav(p,'Week');await expect(p.locator('tbody tr').filter({hasText:'Ground beef'}).locator('td').last()).toHaveText('—');await addOverlap(p);await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-pressed','true');await expect(p.locator('[data-date="'+newRollDates[0]+'"]')).toBeEnabled();await p.reload();await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-pressed','true');
+});
+test('Revision 6 Today, earlier and later move the calendar without deleting imported data',async({page:p})=>{
+ await p.clock.setFixedTime(new Date(2030,0,10,12));await init(p);await addOverlap(p);await p.locator('#previous-period').click();await expect(p.locator('.day-select button').first()).toHaveAttribute('data-date','2030-01-03');await expect(p.locator('[data-date="'+start+'"]')).toBeEnabled();await date(p,start);await expect(p.locator('[data-build=bacon]')).toHaveText('10');await p.locator('#next-period').click();await expect(p.locator('.day-select button').first()).toHaveAttribute('data-date',rollStart);await p.locator('#next-period').click();await expect(p.locator('#carry-form')).toHaveCount(0);await p.locator('#today-period').click();await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-pressed','true');
+});
+test('Revision 6 calendar automatically rolls at midnight without interrupting an active text entry',async({page:p})=>{
+ await p.clock.setFixedTime(new Date(2030,0,10,23,59));await init(p);await addOverlap(p);await p.locator('#carry-beef').focus();await p.clock.setFixedTime(new Date(2030,0,11,0,1));await p.waitForTimeout(1250);await expect(p.locator('[data-date="'+rollStart+'"]')).toHaveAttribute('aria-pressed','true');await expect(p.locator('#carry-beef')).toBeFocused();await p.locator('#carry-beef').blur();await expect(p.locator('.day-select button').first()).toHaveAttribute('data-date',dates[4]);await expect(p.locator('[data-date="'+dates[4]+'"]')).toHaveAttribute('aria-pressed','true');
+});
+test('Revision 6 delete report cancellation performs no write or download',async({page:p})=>{
+ await init(p);await addOverlap(p);await nav(p,'Settings');const rev=await p.locator('#storage-revision').innerText();await nav(p,'Import');let downloads=0;p.on('download',()=>downloads++);p.once('dialog',d=>d.dismiss());await p.locator('#delete-report').click();await expect(p.locator('#manage-report option')).toHaveCount(2);await nav(p,'Settings');await expect(p.locator('#storage-revision')).toHaveText(rev);expect(downloads).toBe(0);
+});
+test('Revision 6 delete selected overlap downloads backup, keeps shared dates and restores recovery',async({page:p})=>{
+ await init(p);await date(p,dates[4]);await carry(p,'beef',2);await addOverlap(p);await nav(p,'Import');await p.locator('#manage-report').selectOption(rollStart);await expect(p.locator('#delete-summary')).toContainText('3 exclusive dates will be removed · 4 shared dates kept');p.once('dialog',d=>d.accept());const dl=p.waitForEvent('download');await p.locator('#delete-report').click();await expect(status(p)).toHaveText('Selected report deleted');const backup=await dl;const data=JSON.parse(readFileSync(await backup.path(),'utf8'));expect(Object.keys(data.data.days)).toHaveLength(10);await nav(p,'Daily');await date(p,dates[4]);await expect(p.locator('#carry-beef')).toHaveValue('2');await nav(p,'Settings');p.once('dialog',d=>d.accept());await p.locator('#recover').click();await expect(status(p)).toHaveText('Recovery restored');await nav(p,'Daily');await expect(p.locator('#week-select option')).toHaveCount(2);await reportSelect(p,rollStart);await date(p,newRollDates[0]);await expect(p.locator('#carry-beef')).toBeEnabled();
+});
+test('Revision 6 clear all confirms, backs up, retains preferences, supports recovery',async({page:p})=>{
+ await init(p);await carry(p,'beef',2);await nav(p,'Settings');await p.locator('#theme').selectOption('dark');await p.locator('#buffer').fill('2');await expect(p.locator('#buffer')).toHaveValue('2');await p.locator('#save-buffer').click();await expect(status(p)).toHaveText('Buffer saved');await expect(p.locator('#buffer')).toHaveValue('2');const revBeforeRepeat=await p.locator('#storage-revision').innerText();await p.locator('#save-buffer').click();await expect(status(p)).toHaveText('Buffer saved');await expect(p.locator('#storage-revision')).toHaveText(revBeforeRepeat);await nav(p,'Import');p.once('dialog',d=>d.dismiss());await p.locator('#clear-prep').click();await expect(p.locator('#manage-report option')).toHaveCount(1);p.once('dialog',d=>d.accept());const dl=p.waitForEvent('download');await p.locator('#clear-prep').click();await expect(status(p)).toHaveText('All prep data cleared');expect((await dl).suggestedFilename()).toBe('prep-before-clear.json');await expect(p.locator('#clear-prep')).toBeDisabled();await nav(p,'Daily');await expect(p.locator('#carry-form')).toHaveCount(0);await p.reload();await nav(p,'Settings');await expect(p.locator('#theme')).toHaveValue('dark');await expect(p.locator('#buffer')).toHaveValue('2');p.once('dialog',d=>d.accept());await p.locator('#recover').click();await expect(status(p)).toHaveText('Recovery restored');await nav(p,'Daily');await expect(p.locator('#carry-beef')).toHaveValue('2');
+});
+test('Revision 6 overlap import, calendar and saved carryover work offline',async({page:p,request})=>{
+ await init(p);await worker(p);await control(request,'offline=1');await addOverlap(p);await date(p,newRollDates[0]);await carry(p,'beef',1.5);await p.reload();await expect(status(p)).toHaveText('Saved locally');await expect(p.locator('#carry-beef')).toHaveValue('1.5');await expect(p.locator('#week-select option')).toHaveCount(2);
+});
+test('Revision 6 actual synthetic rollback to frozen R5 build and re-upgrade preserves overlaps and data',async({page:p,request})=>{
+ test.setTimeout(90000);await init(p);await worker(p);await addOverlap(p);await date(p,newRollDates[0]);await carry(p,'beef',1.25);await done(p,'cheese');await nav(p,'Settings');await control(request,'build=rollback-r5&rollback=1');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});p.on('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-done=cheese]')).toBeChecked();await expect(p.locator('#week-select option')).toHaveCount(2);await nav(p,'Settings');await expect(p.locator('#app')).toContainText('Version 1.0.0 TEST Revision 5');await expect(p.locator('#build-sha')).toHaveText('rollback-r5');await control(request,'build=restored-r7');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-done=cheese]')).toBeChecked();await nav(p,'Settings');await expect(p.locator('#app')).toContainText('Version 1.0.0');await expect(p.locator('#build-sha')).toHaveText('restored-r7');
+});
+
+// Revision 7: four additional scenarios across all three browser engines.
+const dailyLabels=[
+ ['bacon','Sheets',''],['cheese','Sleeve','3 stacks = 1 sleeve'],
+ ['peppers','1/9 Pan','2 peppers = 1 pan'],['beef','Cases','1 cambro = 1 case'],
+ ['dogs','Each',''],['jalapenos','1/9 Pan','8 peppers = 1 pan'],
+ ['lettuce','Heads','2 heads = 1 pan'],['mushrooms','80 oz Bags','1 bag = 1 pan'],
+ ['onions','1/3 Pan','7 onions = 1 pan'],['potatoAM','Bags','3 buckets = 1 bag'],
+ ['tomatoes','1/3 Pan','16 tomatoes = 1 pan'],['potatoPM','Bags','3 buckets = 1 bag'],
+ ['wraps','Heads','2 heads = 1 pan']
+];
+async function expectDailyLabels(p){
+ await expect(p.locator('.item header .item-unit')).toHaveCount(13);
+ for(const [id,unit,reference] of dailyLabels){
+  const label=p.locator('[data-item="'+id+'"] header .item-unit');
+  await expect(label.locator('.unit-name')).toHaveText(unit);
+  if(reference)await expect(label.locator('.unit-reference')).toHaveText('('+reference+')');
+  else await expect(label.locator('.unit-reference')).toHaveCount(0);
+ }
+}
+test('Revision 7 all 13 daily headers show approved units and references with unchanged synthetic build and prep numbers',async({page:p})=>{
+ await init(p);await expectDailyLabels(p);
+ for(const [id,n] of Object.entries({bacon:10,cheese:2,peppers:2,beef:3,dogs:20,jalapenos:2,lettuce:7,mushrooms:2,onions:2,potatoAM:3,tomatoes:2,potatoPM:1,wraps:2})){
+  await expect(p.locator('[data-build="'+id+'"]')).toHaveText(String(n));
+  await expect(p.locator('[data-prep="'+id+'"]')).toHaveText(String(n));
+ }
+ await expect(p.locator('.brand small')).toHaveText('v1.0.0');
+});
+test('Revision 7 unit references fit beside item names in light and dark themes at narrow, phone and desktop widths',async({page:p})=>{
+ await p.emulateMedia({colorScheme:'light'});await init(p);
+ for(const scheme of ['light','dark']){
+  await p.emulateMedia({colorScheme:scheme});await expect(p.locator('html')).toHaveAttribute('data-theme',scheme);
+  for(const width of [320,390,1024]){
+   await p.setViewportSize({width,height:844});
+   const fit=await p.locator('.item header').evaluateAll(headers=>headers.every(header=>{
+    const h=header.getBoundingClientRect(),title=header.querySelector('h3').getBoundingClientRect(),labels=header.querySelector('.item-unit'),u=labels.getBoundingClientRect();
+    return title.right<=u.left+1&&u.right<=h.right+1&&title.left>=h.left-1&&u.bottom<=h.bottom+1&&labels.scrollWidth<=labels.clientWidth+1&&[...labels.children].every(x=>x.scrollWidth<=x.clientWidth+1)&&parseFloat(getComputedStyle(labels).fontSize)>=12;
+   }));
+   expect(fit).toBeTruthy();expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  }
+ }
+});
+test('Revision 7 head-based lettuce entry preserves next navigation, zero shortcut and independent completion',async({page:p})=>{
+ await init(p);await p.locator('#carry-lettuce').focus();await p.keyboard.type('2');await expect(status(p)).toHaveText('Carryover saved');await expect(p.locator('[data-prep=lettuce]')).toHaveText('5');await p.keyboard.press('Enter');await expect(p.locator('#carry-mushrooms')).toBeFocused();await p.keyboard.press('Shift+Enter');await expect(p.locator('#carry-lettuce')).toBeFocused();
+ await done(p,'lettuce');await p.locator('[data-zero=lettuce]').click();await expect(status(p)).toHaveText('Carryover saved');await expect(p.locator('[data-prep=lettuce]')).toHaveText('7');await expect(p.locator('[data-done=lettuce]')).not.toBeChecked();await expect(p.locator('[data-prep=wraps]')).toHaveText('2');await expect(p.locator('#carry-wraps')).toBeDisabled();await expectDailyLabels(p);
+});
+test('Revision 7 stamped update and offline reload preserve all unit references, entries and completion',async({page:p,request})=>{
+ test.setTimeout(90000);await init(p);await worker(p);await carry(p,'lettuce',2);await carry(p,'beef',1.25);await done(p,'lettuce');await nav(p,'Settings');
+ await control(request,'build=browser-test-r7');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});p.on('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await expectDailyLabels(p);
+ await worker(p);await control(request,'offline=1');await p.reload();await expect(status(p)).toHaveText('Saved locally');await expectDailyLabels(p);await expect(p.locator('#carry-lettuce')).toHaveValue('2');await expect(p.locator('[data-prep=lettuce]')).toHaveText('5');await expect(p.locator('[data-done=lettuce]')).toBeChecked();await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-prep=beef]')).toHaveText('2');
+});
+
+// Branding refresh: verify actual decoded icon resources and post-update offline caching.
+const brandedIcons=[['icon-180.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]];
+test('Branding refresh actual decoded icon sizes, Apple Touch link and header artwork',async({page:p})=>{
+ await load(p);
+ await expect(p.locator('link[rel=apple-touch-icon]')).toHaveAttribute('sizes','180x180');
+ await expect(p.locator('link[rel=apple-touch-icon]')).toHaveAttribute('href','./icon-180.png');
+ await expect(p.locator('.brand img')).toHaveAttribute('src','./icon-192.png');
+ await expect.poll(()=>p.locator('.brand img').evaluate(i=>[i.complete,i.naturalWidth,i.naturalHeight])).toEqual([true,192,192]);
+ for(const [path,size] of brandedIcons){
+  expect(await p.evaluate(async path=>{const img=new Image();img.src=path;await img.decode();return [img.naturalWidth,img.naturalHeight]},path)).toEqual([size,size]);
+ }
+});
+test('Branding refresh stamped update keeps saved values and serves every approved icon offline',async({page:p,request})=>{
+ test.setTimeout(90000);await init(p);await worker(p);await carry(p,'beef',1.25);await done(p,'cheese');await nav(p,'Settings');
+ await control(request,'build=browser-test-icon');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});p.on('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await worker(p);
+ await control(request,'offline=1');await p.reload();await expect(status(p)).toHaveText('Saved locally');await expect(p.locator('#carry-beef')).toHaveValue('1.25');await expect(p.locator('[data-done=cheese]')).toBeChecked();
+ await expect.poll(()=>p.locator('.brand img').evaluate(i=>[i.complete,i.naturalWidth,i.naturalHeight])).toEqual([true,192,192]);
+ const localHashes=await p.evaluate(async paths=>{
+  const results={};for(const path of paths){const response=await fetch(path,{cache:'reload'});if(!response.ok)throw Error(path+' unavailable offline');const bytes=await response.arrayBuffer();results[path]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')}return results;
+ },brandedIcons.map(x=>x[0]));
+ expect(localHashes).toEqual({
+  'icon-180.png':'17ec622959682bdfdf8f041dfe087ce0c59bbe482befb95bbde4d89de80bee32',
+  'icon-192.png':'26f50aaff69f4c220b38f6b8f6a15fbb9ca8dbd7d2468126a1534f83b8465258',
+  'icon-512.png':'4ef560be0d0c83de8a3fedfb07a861f11a751155876eb93da2cc65824f809b96',
+  'icon-maskable-512.png':'729adf105bb85565e07ee56cb323544ac6b93b8232a89eb33170b49f5f9ba753'
+ });
+});
+
+// Four production promotion scenarios. The real certified TEST app is served
+// locally under its own same-origin prefix; nothing here contacts a live app.
+async function initCertifiedTest(p){
+ await p.goto(base+'/fg-prep-test/');await expect(status(p)).toHaveText('Saved locally');await preview(p);await p.locator('#select-all').click();await apply(p);
+}
+async function exportPrivateBackup(p){
+ await nav(p,'Settings');const d=p.waitForEvent('download');await p.locator('#backup').click();return JSON.parse(readFileSync(await (await d).path(),'utf8'));
+}
+test('Production installation and diagnostic identity without demo links or simulated update controls',async({page:p,request})=>{
+ await load(p);await expect(p).toHaveTitle('Prep Calculator');await expect(p.locator('.brand small')).toHaveText('v1.0.0');
+ const manifest=await (await request.get('manifest.webmanifest')).json(),version=await (await request.get('version.json')).json();
+ expect([manifest.name,manifest.short_name,manifest.id,manifest.start_url,manifest.scope,manifest.display]).toEqual(['Prep Calculator','Prep','./','./','./','standalone']);
+ expect(version).toEqual({version:'1.0.0',environment:'PRODUCTION',sha:'browser-test-1',sourceCommit:'064eb6ca42c1460add6dbe2d0ffa369102e2fb5f'});
+ await nav(p,'Import');await expect(p.locator('a[href*="fixtures/"]')).toHaveCount(0);
+ await nav(p,'Settings');await expect(p.locator('#verify-update')).toHaveCount(0);await expect(p.locator('#cache-generation')).toHaveCount(0);await expect(p.locator('#check-update')).toBeVisible();
+ expect((await request.get('fixtures/forecast.csv')).status()).toBe(404);expect((await request.get('sw-verify.js')).status()).toBe(404);
+});
+test('Production and certified TEST share an origin but not data, journals or offline caches',async({page:p,context})=>{
+ const q=await context.newPage();await initCertifiedTest(q);await worker(q);await carry(q,'beef',1.25);await done(q,'cheese');
+ await load(p);await expect(p.locator('#carry-beef')).toHaveCount(0);await init(p);await worker(p);await carry(p,'beef',2);
+ await q.reload();await expect(q.locator('#carry-beef')).toHaveValue('1.25');await expect(q.locator('[data-done=cheese]')).toBeChecked();
+ await p.reload();await expect(p.locator('#carry-beef')).toHaveValue('2');await expect(p.locator('[data-done=cheese]')).not.toBeChecked();
+ const keys=await p.evaluate(()=>caches.keys());expect(keys).toContain('fg-prep-production-assets-browser-test-1');expect(keys).toContain('fg-prep-test-assets-064eb6ca42c1460add6dbe2d0ffa369102e2fb5f');
+ for(const [tab,scope,db] of [[p,'/fg-prep/','fg-standalone-production-module-prep'],[q,'/fg-prep-test/','fg-standalone-test-module-prep']]){
+  expect(await tab.evaluate(async()=>new URL((await navigator.serviceWorker.ready).scope).pathname)).toBe(scope);
+  await nav(tab,'Settings');await expect(tab.locator('#app')).toContainText(db);
+ }
+});
+test('Actual certified TEST export migrates into production without altering source data',async({page:p,context})=>{
+ const q=await context.newPage();await initCertifiedTest(q);await complete(q);await date(q,dates[1]);await carry(q,'beef',1.25);await done(q,'cheese');await addOverlap(q);
+ await nav(q,'Settings');await q.locator('#theme').selectOption('dark');await expect(q.locator('html')).toHaveAttribute('data-theme','dark');const before=await exportPrivateBackup(q);
+ expect(before.data.weeks).toHaveLength(2);expect(before.data.prepHistory.length).toBeGreaterThan(0);
+ await load(p);await nav(p,'Settings');p.on('dialog',d=>d.accept());await file(p,'#restore-file',JSON.stringify(before),'test-migration.json');await expect(status(p)).toHaveText('Backup restored');
+ const migrated=await exportPrivateBackup(p);expect(migrated).toEqual(before);
+ const sourceAfter=await exportPrivateBackup(q);expect(sourceAfter).toEqual(before);await expect(p.locator('html')).toHaveAttribute('data-theme','dark');
+});
+test('Production stamped update waits for consent and preserves data and certified TEST cache while offline',async({page:p,context,request})=>{
+ test.setTimeout(90000);const q=await context.newPage();await initCertifiedTest(q);await worker(q);await carry(q,'beef',1);
+ await init(p);await worker(p);await carry(p,'lettuce',2);await done(p,'lettuce');await nav(p,'Settings');
+ await control(request,'build=production-update-2');await p.locator('#check-update').click();await expect(p.locator('#update')).toBeVisible({timeout:20000});
+ p.once('dialog',d=>d.dismiss());await p.locator('#apply-update').click();await expect(p.locator('#build-sha')).toHaveText('browser-test-1');await expect(p.locator('#update')).toBeVisible();
+ p.once('dialog',d=>d.accept());await p.locator('#apply-update').click();await expect(status(p)).toHaveText('Saved locally',{timeout:20000});await worker(p);await nav(p,'Settings');await expect(p.locator('#build-sha')).toHaveText('production-update-2');
+ await nav(p,'Daily');await control(request,'offline=1');await p.reload();await expect(status(p)).toHaveText('Saved locally');await expect(p.locator('#carry-lettuce')).toHaveValue('2');await expect(p.locator('[data-done=lettuce]')).toBeChecked();
+ const keys=await p.evaluate(()=>caches.keys());expect(keys).toContain('fg-prep-production-assets-production-update-2');expect(keys).not.toContain('fg-prep-production-assets-browser-test-1');expect(keys).toContain('fg-prep-test-assets-064eb6ca42c1460add6dbe2d0ffa369102e2fb5f');
+ await q.reload();await expect(q.locator('#carry-beef')).toHaveValue('1');
+});

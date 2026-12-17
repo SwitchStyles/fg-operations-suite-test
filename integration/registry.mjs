@@ -1,3 +1,4 @@
+import {assets as prepAssets} from './prep.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -21,6 +22,8 @@ export function validateRegistry(reg,c=contract){
   assert.equal(m.storage.schema,1,'Unsupported storage schema');assert.equal(m.storage.backup,1,'Unsupported backup schema');
   if(m.source.kind==='upstream'){
    assert.ok(c.legacy.adapters.includes(m.adapter)&&m.adapter===m.id);assert.equal(m.storage.kind,'legacy');assert.equal(m.source.repository,'SwitchStyles/five-guys-'+m.id);assert.equal(m.source.branch,'main');assert.equal(m.source.pages,'five-guys-'+m.id);assert.equal(m.source.stamp,m.id);assert.equal(m.source.regression,'Regression tests');assert.equal(m.source.deployment,'Stamped Production Pages');assert.ok(m.assets.includes('app.js'));
+  }else if(m.source.kind==='upstream-native'){
+   assert.equal(m.id,'prep');assert.equal(m.adapter,'prep');assert.equal(m.storage.kind,'isolated');assert.equal(m.source.repository,'SwitchStyles/fg-prep');assert.equal(m.source.branch,'main');assert.equal(m.source.pages,'fg-prep');assert.equal(m.source.stamp,'prep');assert.equal(m.source.regression,'Stamped Prep production Pages');assert.equal(m.source.deployment,m.source.regression);assert.deepEqual(m.assets,prepAssets);
   }else{
    assert.equal(m.source.kind,'native');assert.equal(m.adapter,'native');assert.equal(m.storage.kind,'isolated');assert.equal(m.source.directory,'modules/'+m.id);assert.ok(m.assets.includes(c.native.logic)&&m.assets.includes(c.native.descriptor));
   }
@@ -31,6 +34,8 @@ export function validateRegistry(reg,c=contract){
 export const registry=readJSON('registry/applications.json');
 export const applications=validateRegistry(registry);
 export const upstream=applications.filter(m=>m.source.kind==='upstream');
+export const externalNative=applications.filter(m=>m.source.kind==='upstream-native');
+export const external=applications.filter(m=>m.source.kind!=='native');
 export const native=applications.filter(m=>m.source.kind==='native');
 export const byId=id=>{const m=applications.find(m=>m.id===id);assert.ok(m,'Unknown module');return m};
 export const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
@@ -46,5 +51,5 @@ export function offlineAssets(publicDir='public'){
 }
 export const htmlEscape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export function nav(relative='../'){return ['<a data-suite-nav href="'+relative+'">Operations Hub</a>',...applications.map(m=>'<a data-suite-nav '+(m.visibility==='developer'?'data-developer hidden ':'')+'href="'+relative+m.route+'">'+htmlEscape(m.label)+'</a>'),'<a data-suite-nav href="'+relative+'migration/">Migration</a>'].join('')}
-export function cards(){return applications.map(m=>'<article data-module="'+m.id+'" '+(m.visibility==='developer'?'data-developer hidden':'')+'><h3>'+htmlEscape(m.name)+'</h3><p id="'+m.id+'-version">Loading integrated version…</p><a href="'+m.route+'">Open '+htmlEscape(m.label)+'</a></article>').join('')}
+export function cards(){return applications.map(m=>'<article data-module="'+m.id+'" '+(m.visibility==='developer'?'data-developer hidden':'')+'>'+(m.id==='prep'?'<img src="'+m.icon+'" width="44" height="44" alt="">':'')+'<h3>'+htmlEscape(m.name)+'</h3><p id="'+m.id+'-version">Loading integrated version…</p><a href="'+m.route+'">Open '+htmlEscape(m.label)+'</a></article>').join('')}
 export function nativeCompatibility(previous,next){assert.equal(next.contract,previous.contract,'Contract conflict');assert.equal(next.storageSchema,previous.storageSchema,'Storage schema conflict');assert.equal(next.backupSchema,previous.backupSchema,'Backup schema conflict');assert.equal(next.id,previous.id,'Module identity conflict');assert.deepEqual(next.capabilities,previous.capabilities,'Capability conflict');assert.match(next.version,/^\d+\.\d+\.\d+$/);return true}
