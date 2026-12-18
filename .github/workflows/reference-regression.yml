@@ -9,20 +9,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [inventory, order, prep]
+        include:
+          - {module: inventory, browser: ""}
+          - {module: order, browser: ""}
+          - {module: prep, browser: chromium}
+          - {module: prep, browser: firefox}
+          - {module: prep, browser: webkit}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}
       - name: Execute unchanged pinned tests
-        run: bash scripts/reference.sh ${{ matrix.module }}
+        run: bash scripts/reference.sh ${{ matrix.module }} "${{ matrix.browser }}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: reference-${{ matrix.module }}
+          name: reference-${{ matrix.module }}-${{ matrix.browser }}
           path: |
             upstream/${{ matrix.module }}/browser-results.json
             upstream/${{ matrix.module }}/browser-*.json

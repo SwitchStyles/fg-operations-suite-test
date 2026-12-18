@@ -81,7 +81,7 @@ export function generate(){
   }
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-integration-r2'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-v1.2.0-integration-r3'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){

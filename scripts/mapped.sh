@@ -4,14 +4,16 @@ if [[ "$1" = prep ]]; then
   node scripts/map-prep.mjs
   node scripts/fixtures.mjs
   cd .integrated/prep
-  node --test --test-reporter=tap tests/unit.test.mjs | tee node.log
-  grep -Fx '# tests 180' node.log
-  grep -Fx '# pass 180' node.log
-  grep -Fx '# fail 0' node.log
-  grep -Fx '# skipped 0' node.log
-  for browser in chromium firefox webkit; do
+  if [[ -z "${2:-}" || "$2" = chromium ]]; then
+    node --test --test-reporter=tap tests/unit.test.mjs tests/afternoon.test.mjs | tee node.log
+    grep -Fx '# tests 479' node.log
+    grep -Fx '# pass 479' node.log
+    grep -Fx '# fail 0' node.log
+    grep -Fx '# skipped 0' node.log
+  fi
+  for browser in ${2:-chromium firefox webkit}; do
     npx playwright test --project="$browser"
-    node ../../scripts/check-count.mjs test-results/browser.json 78
+    node ../../scripts/check-count.mjs test-results/browser.json 127
     cp test-results/browser.json "browser-$browser.json"
   done
   exit 0

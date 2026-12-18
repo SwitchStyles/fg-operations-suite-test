@@ -4,6 +4,10 @@ permissions:
   contents: read
 jobs:
   feasibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -13,20 +17,21 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: node integration/build.mjs && node scripts/fixtures.mjs
-      - run: |
+      - if: matrix.browser == 'chromium'
+        run: |
           set -o pipefail
           node --test --test-reporter=tap tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs | tee suite-node.log
-          grep -Fx '# tests 183' suite-node.log
-          grep -Fx '# pass 183' suite-node.log
+          grep -Fx '# tests 188' suite-node.log
+          grep -Fx '# pass 188' suite-node.log
           grep -Fx '# fail 0' suite-node.log
           grep -Fx '# skipped 0' suite-node.log
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:browser
-      - run: node scripts/check-count.mjs browser-results.json 177
+      - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}
+      - run: npm run test:browser -- --project=${{ matrix.browser }}
+      - run: node scripts/check-count.mjs browser-results.json 65
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: feasibility-results
+          name: feasibility-results-${{ matrix.browser }}
           path: |
             browser-results.json
             suite-node.log
@@ -37,19 +42,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [inventory, order, prep]
+        include:
+          - {module: inventory, browser: ""}
+          - {module: order, browser: ""}
+          - {module: prep, browser: chromium}
+          - {module: prep, browser: firefox}
+          - {module: prep, browser: webkit}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: bash scripts/mapped.sh ${{ matrix.module }}
+      - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}
+      - run: bash scripts/mapped.sh ${{ matrix.module }} "${{ matrix.browser }}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: integrated-${{ matrix.module }}
+          name: integrated-${{ matrix.module }}-${{ matrix.browser }}
           path: |
             .integrated/${{ matrix.module }}/browser-results.json
             .integrated/${{ matrix.module }}/browser-*.json

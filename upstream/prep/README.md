@@ -31,3 +31,19 @@ Each PR to main runs certification; production requires the `Prep production cer
 
 ## Development
 `npm ci`, `npm test`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`. `npm run build` stamps public assets; no data files except synthetic fixtures are deployed. All 428 planned regressions must pass before deployment (182 Node + 82 scenarios x 3 browsers). All 410 inherited TEST regressions are preserved; production-specific assertions add six Node and four browser scenarios per engine. The Pages workflow only runs on this repository's main and verifies the same-build hashes on the live site. Eight physical production checks are required before Operations Hub integration or further development.
+
+## v1.2.0 production — manager-authorized afternoon prep field trial
+
+Based on TEST Revision 2, commit `993ec1fb46e58169a070e7c76cadc100673317dc`.
+The store manager explicitly authorized practical trial use before final consumption mapping certification. The software test gate is distinct from mapping certification.
+
+- Morning Prep remains the default, with its existing IndexedDB, journal, schema, backup contract, installation identity, and calculation module unchanged.
+- Switch between Morning Prep and Afternoon Prep from any Morning page or the afternoon banner. Selection persists. Actual-store afternoon records and synthetic practice records use separate production-specific storage namespaces.
+- Store field trial uses the provisional action mapping: current-date Lunch plus next-date Morning (except bacon: current-date total). The report source action labels do not themselves certify the consumption periods. Verify quantities against observed consumption and approved store procedures before acting.
+- Actual-store daily and weekly worksheets/PDFs and CSV identify the field trial and uncertified mapping. Synthetic output is conspicuously marked not for operational prep. Saved snapshots preserve quantities for later comparison; they are not completed-day certifications.
+- Two overlapping seven-day reports can populate a full seven-date afternoon plan; revision and overlap review prevents duplicate quantities. Missing or conflicting forecasts do not silently become zero. Verified holiday schedule conflicts block affected quantities.
+- Beef buffer 1 case (17.34 lb); combined potatoes 1 bag buffer; bacon stays morning; lettuce wraps fixed by existing trial logic. Inspect source date breakdown and adjust buffers only with verified store observations.
+- Export separate backups for Morning Prep and the Afternoon field trial. No production fixtures, actual store report files, TEST updater controls, or Operations Hub changes shipped.
+- Final consumption mapping remains uncertified; collect time-of-day usage, actual on-hand and forecast deviations during the field trial for a subsequent reviewed change. Store transition and food holding procedures must be verified separately.
+
+Protected production regression target: 481 Node + 132 scenarios on each of Chromium, Firefox, and WebKit = 877 executions. Includes the actual frozen production v1.0.0 upgrade, morning data preservation, printed/PDF and CSV field-trial output, and reversible mode switching.

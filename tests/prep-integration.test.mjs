@@ -19,7 +19,7 @@ const candidate={repository:pin.repository,commit:'a'.repeat(40),version:nextVer
 for(const f of assets)test('Prep asset '+f+' is registered, cached and reproducible',()=>{
  assert.ok(byId('prep').assets.includes(f));assert.ok(offlineAssets().includes('prep/'+f));
  const transformed=transformPrep(dir,'<!-- test bar -->');
- if(f in transformed){assert.ok(transformed[f].includes(f==='index.html'?'../manifest.json':f==='storage.mjs'?DB_NAME:'window.suiteStorage'))}
+ if(f in transformed){assert.ok(transformed[f].includes(f==='index.html'?'../manifest.json':f==='storage.mjs'?DB_NAME:f==='module.mjs'?'fg-suite-test-module-prep-afternoon':'window.suiteStorage'))}
  else assert.equal(sha(file('public/prep/'+f)),pin.files['public/'+f]);
 });
 for(const i of ref.ITEMS)test('integrated '+i.id+' build and prep exactly equal certified source',()=>{
@@ -55,3 +55,9 @@ const cases=[
  ['no production authorization, candidate only on Suite main',()=>{assert.equal(productionAllowed(),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite-test','refs/heads/main'),true);assert.equal(candidateAllowed('SwitchStyles/fg-prep','refs/heads/main'),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite-test','refs/heads/other'),false)}]
 ];
 for(const [name,fn] of cases)test(name,fn);
+
+test('Afternoon module differs from the pinned calculation source only by isolated database name',()=>{assert.equal(read('public/prep/module.mjs').replace('fg-suite-test-module-prep-afternoon','fg-standalone-production-module-prep-afternoon'),read(dir+'/public/module.mjs'))});
+test('Afternoon mode and workspace preferences are Suite TEST only',()=>{const s=read('public/prep/app.mjs');for(const k of ['fg-prep-suite-test-af-workspace','fg-prep-suite-test-mode'])assert.equal(s.split(k).length,3);assert.doesNotMatch(s,/fg-prep-production-(?:mode|af-workspace)/)});
+test('Afternoon transactions block navigation and activation until save confirmed',()=>{const s=read('public/prep/app.mjs');assert.match(s,/suiteAfSaveError=e/);assert.match(s,/while\(busy&&Date.now\(\)<until\)/);assert.match(s,/if\(busy\|\|failed\|\|suiteAfSaveError\)throw Error/);assert.match(s,/await window.suiteStorage.flush\(\);location.assign/)});
+test('Native print excludes Suite chrome and keeps the exact pinned report stylesheet',()=>{assert.match(read('public/prep/index.html'),/@media print\{\.suite-bar\{display:none!important\}\}/);assert.equal(sha(file('public/prep/style.css')),pin.files['public/style.css'])});
+test('Uncertified field trial and synthetic workspace are visibly scoped to TEST',()=>{assert.match(read('public/prep/app.mjs'),/Suite TEST field trial simulation: use synthetic data only/);assert.match(read('public/prep/index.html'),/TEST · synthetic data only/);assert.match(read('public/prep/module.mjs'),/certified:false/)});

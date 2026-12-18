@@ -10,15 +10,29 @@ export function descriptor(dir){
 }
 export function transformPrep(dir,bar){
  const read=f=>fs.readFileSync(dir+'/public/'+f,'utf8');
- let html=read('index.html'),app=read('app.mjs'),storage=read('storage.mjs');
+ let html=read('index.html'),app=read('app.mjs'),storage=read('storage.mjs'),module=read('module.mjs');
  html=replace(html,'href="./manifest.webmanifest"','href="../manifest.json"');
  html=replace(html,'href="./icon-180.png"','href="../icon-180.png"');
  html=replace(html,'<title>Prep Calculator</title>','<link rel="stylesheet" href="../shared/suite.css"><title>Prep Calculator | Operations Hub TEST</title>');
  html=replace(html,'<body>','<body class="prep-module">');
+ if(html.includes('id="report-panel"'))html=replace(html,'</head>','<style>@media print{.suite-bar{display:none!important}}</style></head>');
  html=replace(html,'</header>','</header>'+bar);
- html=replace(html,'<div id="update" hidden><p>A new Prep Calculator build is ready. Save your work before switching.</p><button id="apply-update">Install update</button></div>','');
+ const updateText=html.includes('A new Prep Calculator build is ready.')?'A new Prep Calculator build is ready.':'A new Prep build is ready.';
+ html=replace(html,'<div id="update" hidden><p>'+updateText+' Save your work before switching.</p><button id="apply-update">Install update</button></div>','');
  html=replace(html,'<script type="module" src="./app.mjs"></script>','<script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script type="module" src="./app.mjs"></script>');
  storage=replace(storage,"'fg-standalone-production-module-prep'","'fg-suite-test-module-prep'");
+ const afternoon=module.includes('export const AFTERNOON_DB=');
+ if(afternoon){
+  module=replace(module,"'fg-standalone-production-module-prep-afternoon'","'fg-suite-test-module-prep-afternoon'");
+  for(const [key,count] of [['fg-prep-production-af-workspace',2],['fg-prep-production-mode',2]]){
+   assert.equal(app.split(key).length,count+1,'Prep preference namespace conflict');
+   app=app.replaceAll(key,key.replace('production','suite-test'));
+  }
+  app=replace(app,'async function persistAf(next,message,recovery=false){','let suiteAfSaveError=null;\nasync function persistAf(next,message,recovery=false){');
+  app=replace(app,'afState=await afStore.save(next,recovery);tell(message)}catch(e){tell(e.message,true)}','afState=await afStore.save(next,recovery);suiteAfSaveError=null;tell(message)}catch(e){suiteAfSaveError=e;tell(e.message,true)}');
+  app=replace(app,'Manager field trial: verify quantities against actual usage and store procedures before acting.','Suite TEST field trial simulation: use synthetic data only. Never use this workspace for operational prep.');
+ }
+
  const start=app.indexOf('function showWaiting(){'),end=app.indexOf(' // Retain the MediaQueryList');
  assert.ok(start>=0&&end>start,'Prep worker boundary conflict');
  app=app.slice(0,start)+`async function checkUpdate(){try{tell(await window.suiteCheckUpdate()?'New Suite TEST update ready':'No pending update')}catch(e){tell('Update check unavailable: '+e.message,true)}}
@@ -32,10 +46,13 @@ export function transformPrep(dir,bar){
  app=replace(app,'href="./version.json"','href="../version.json"');
  app=replace(app,'href="./asset-manifest.json"','href="../asset-manifest.json"');
  app=replace(app,"if(confirm('Replace current Prep data? A recovery snapshot will be saved.'))","if(confirm('Replace current Prep data? A recovery snapshot will be saved. Validated dates: '+Object.keys(v.days).length+'. Only Prep TEST data will change.'))");
- app=replace(app,"network();render();tell('Saved locally');setupWorker()","network();render();tell('Saved locally');window.suiteStorage={get pending(){return store.pending||busy},async flush(){await store.flush();if(busy||failed)throw Error('Prep save not confirmed')}};window.suiteModuleReady=true;$('suite-storage-status').textContent='Isolated Prep TEST storage ready';setupWorker()");
+ const flush=afternoon?"await store.flush();const until=Date.now()+15000;while(busy&&Date.now()<until)await new Promise(r=>setTimeout(r,25));await store.flush();if(busy||failed||suiteAfSaveError)throw Error('Prep save not confirmed')":"await store.flush();if(busy||failed)throw Error('Prep save not confirmed')";
+ app=replace(app,"network();render();tell('Saved locally');setupWorker()","network();render();tell('Saved locally');window.suiteStorage={get pending(){return store.pending||busy},async flush(){"+flush+"}};window.suiteModuleReady=true;$('suite-storage-status').textContent='Isolated Prep TEST storage ready';setupWorker()");
  app+=`\ndocument.addEventListener('click',async e=>{const a=e.target.closest('a[data-suite-nav]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();try{if(!window.suiteStorage)throw Error('Prep storage is unavailable');await window.suiteStorage.flush();location.assign(a.href)}catch(e){tell('Navigation blocked: '+e.message,true)}});\n`;
  assert.doesNotMatch(app,/serviceWorker\.register|registration\.waiting|postMessage\(\{type:'ACTIVATE'/);
- return {'index.html':html,'app.mjs':app,'storage.mjs':storage};
+ assert.doesNotMatch(app,/fg-prep-production-(?:mode|af-workspace)/);
+ if(afternoon)assert.doesNotMatch(module,/fg-standalone-production-module-prep-afternoon/);
+ return {'index.html':html,'app.mjs':app,'storage.mjs':storage,...(afternoon?{'module.mjs':module}:{})};
 }
 export function prepCompatibility(previous,next,version){
  const a=descriptor(previous),b=descriptor(next);
