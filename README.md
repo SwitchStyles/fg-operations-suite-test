@@ -142,3 +142,30 @@ Revision 2 adds 9 Node checks and 5 browser scenarios across 3 engines
 854 standalone reference + (168 Inventory + 226 Order + 414 Prep + 183
 Suite Node + 177 Suite browser) = 2,022 combined executions. No skips or
 failures. See [physical iPhone gate](docs/dashboard-icons-physical-gate.md).
+
+## Prep v1.2.0 integration — TEST Revision 3
+
+Existing Inventory v2.0.0 (7821ded) and Order v2.0.0 (e5556cc) source trees
+already exactly match current production and are unchanged. Prep is now pinned
+to production v1.2.0 (7b1a54d), all 58 source files verified against Git blobs
+and SHA-256 lock. Its standalone release passed 877 automated checks and 20/20
+physical iPhone checks. Afternoon mapping is still a provisional field trial,
+not consumption-certified. This Hub remains TEST only: use synthetic data.
+
+The previous Suite Prep database, schema and backup remain intact. The new
+afternoon DB prefix and selected mode/workspace preferences are Suite TEST
+specific, isolated from both standalone TEST and production. All afternoon
+calculation, report, storage validation and import logic are unchanged except
+the intentional namespace substitution. Hub navigation and updates wait for
+confirmed saves. Print hides Suite navigation, and the single-file PDF
+generator remains the original source. No standalone repositories changed.
+
+Regression gates: 1,303 standalone reference executions (188 Inventory,
+238 Order, 877 Prep); 168 mapped Inventory, 226 mapped Order, 860 mapped Prep
+(479 Node + 127 per browser); 383 Suite checks (188 Node + 65 per browser).
+Total target: 2,940 executions. All five standalone-only Prep browser
+scenarios and two standalone-only Node cases still run in the exact reference
+lane; a real frozen Hub v1.0.0-to-v1.2.0 upgrade is separately tested in the
+Suite. Each engine runs concurrently in CI; exact counts, no skips/flakes.
+No production Hub deployment is authorized until physical verification and a
+separate production release decision.
