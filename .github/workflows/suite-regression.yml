@@ -3,7 +3,8 @@ on: [workflow_call, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  feasibility:
+  feasibility-matrix:
+    name: feasibility (${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:
@@ -66,3 +67,25 @@ jobs:
             .integrated/${{ matrix.module }}/node.log
             .integrated/${{ matrix.module }}/test-results/
           include-hidden-files: true
+
+  feasibility:
+    name: feasibility
+    if: ${{ always() }}
+    needs: feasibility-matrix
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all matrix jobs to pass
+        env:
+          MATRIX_RESULT: ${{ needs.feasibility-matrix.result }}
+        run: test "$MATRIX_RESULT" = success
+
+  mapped-prep-gate:
+    name: mapped (prep)
+    if: ${{ always() }}
+    needs: mapped
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all matrix jobs to pass
+        env:
+          MATRIX_RESULT: ${{ needs.mapped.result }}
+        run: test "$MATRIX_RESULT" = success

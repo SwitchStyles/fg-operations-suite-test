@@ -32,3 +32,14 @@ jobs:
             upstream/${{ matrix.module }}/browser-results.json
             upstream/${{ matrix.module }}/browser-*.json
             upstream/${{ matrix.module }}/node.log
+
+  reference-prep-gate:
+    name: reference (prep)
+    if: ${{ always() }}
+    needs: reference
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all matrix jobs to pass
+        env:
+          MATRIX_RESULT: ${{ needs.reference.result }}
+        run: test "$MATRIX_RESULT" = success
