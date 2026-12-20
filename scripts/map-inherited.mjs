@@ -17,6 +17,7 @@ for(const n of ['inventory','order']){
       s=s.replace("const p=await c.newPage();await p.goto('/');","const p=await c.newPage();await p.goto('http://127.0.0.1:4173/fg-operations-suite-test/order/');await p.waitForFunction(()=>window.suiteModuleReady===true);");// standalone HTML route/stamp test is reference-only; suite stamp verified separately.
       s=s.split("test('stamped HTML displays embedded commit and timestamp'")[0];
    }
+   if(n==='inventory'&&f==='inventory.spec.mjs')s=s.replace("toHaveText('FIVE GUYS')","toHaveText('Inventory Calculator')");
    fs.writeFileSync(p,s);
  }
  fs.writeFileSync(dest+'/mapped-fixture.mjs',`import {test as base,expect} from '@playwright/test';

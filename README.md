@@ -169,3 +169,6 @@ lane; a real frozen Hub v1.0.0-to-v1.2.0 upgrade is separately tested in the
 Suite. Each engine runs concurrently in CI; exact counts, no skips/flakes.
 No production Hub deployment is authorized until physical verification and a
 separate production release decision.
+
+## v1.0.1 TEST Revision 1 — header standardization
+Presentation-only overlay of the certified pinned Inventory v2.0.0, Order v2.0.0 and Prep v1.2.0 sources. Existing standalone TEST patch releases are not production-certified pins. Adds 17 browser scenarios per engine; 68 across the four TEST repositories. No production promotion without owner approval. See docs/header-standardization-r1-physical.md.

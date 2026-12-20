@@ -8,6 +8,18 @@ import {applications,upstream,native,externalNative,byId,verifyNative,offlineAss
 const lock=JSON.parse(fs.readFileSync('module-lock.json'));
 export const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 export function replaceOnce(source,before,after){assert.equal(source.split(before).length,2,'Adapter conflict: '+before.slice(0,90));return source.replace(before,()=>after)}
+
+// Header standardization overlay; certified upstream bytes and module version pins stay unchanged.
+const headerStatus="<div class=\"header-status\"><span id=\"network\" role=\"status\" aria-live=\"polite\" title=\"Browser-reported network connectivity\">Online</span></div>";
+const headerNetwork="function updateHeaderNetwork(){const el=document.getElementById('network');if(!el)return;el.textContent=navigator.onLine?'Online':'Offline';el.dataset.online=String(navigator.onLine)}updateHeaderNetwork();window.addEventListener('online',updateHeaderNetwork);window.addEventListener('offline',updateHeaderNetwork);";
+const headerCss="\n/* Certified header presentation only; preserve navigation and storage. */\n.app-mark{width:44px;height:44px;border-radius:12px;object-fit:contain;display:block;flex:none;background:transparent}\n.brand-row{gap:11px}.brand-name{overflow-wrap:anywhere}.brand-meta{line-height:1.3}.header-status{display:flex;justify-content:flex-end;margin-top:6px}#network{font-size:11px;line-height:1.2;border:1px solid var(--stroke);border-radius:8px;padding:3px 7px;color:var(--ink);background:var(--surface-soft)}#network[data-online=\"true\"]{color:#17673e}#network[data-online=\"false\"]{color:#875100}\nhtml[data-theme=dark] #network[data-online=\"true\"],body.dark #network[data-online=\"true\"]{color:#83dba5}html[data-theme=dark] #network[data-online=\"false\"],body.dark #network[data-online=\"false\"]{color:#ffcf66}\n#themeToggle{width:44px;height:44px;min-width:44px;min-height:44px;padding:4px;line-height:1;display:grid;place-items:center}\n@media(max-width:360px){.brand-name{font-size:17px}.brand-row{gap:10px}}\n";
+export function standardizeLegacyHeader(html,module){
+ const title=module==='inventory'?'Inventory Calculator':'Order Calculator';
+ const version=lock.modules[module].version;
+ const out=html.replace(/<div class="app-mark"><svg[\s\S]*?<\/svg><\/div>/,'<img class="app-mark" src="./icon-192.png" width="44" height="44" alt="">').replace(/<h1 class="brand-name">[^<]+<\/h1>/,'<h1 class="brand-name">'+title+'</h1>').replace(/(<(?:div|small) class="brand-meta">)[^<]+(<\/(?:div|small)>)/,'$1v'+version+'$2').replace(/(<button[^>]*id="themeToggle"[^>]*>[^<]+<\/button><\/div>)/,'$1'+headerStatus).replace('</style>',headerCss+'</style>');
+ assert.ok(out.includes(headerStatus)&&out.includes('src="./icon-192.png"'));return out;
+}
+
 export function transform(module,html){
   const split=html.split('<script>');assert.equal(split.length,2,'Expected one classic script');
   let [markup,rest]=split;const [script,ending]=rest.split('</script>');assert.ok(ending!==undefined);
@@ -32,11 +44,12 @@ export function transform(module,html){
   code+="\nwindow.suiteModuleReady=true;";
   new vm.Script(code);
   markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"').replace(/href="(?:\.\/)?icon-\d+\.png"/g,'href="../icon-192.png"');
+  markup=standardizeLegacyHeader(markup,module);
   markup=markup.replace('</style>','</style><link rel="stylesheet" href="../shared/suite.css">');
   const bar='<div class="suite-bar">'+nav()+'<span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
   markup=module==='inventory'?replaceOnce(markup,'<main>',bar+'<main>'):replaceOnce(markup,'<body>','<body>'+bar);
   markup=markup.replaceAll('Local storage','Suite storage').replace('Saved on this device when browser storage is available.','Saved in isolated Suite TEST storage.');
-  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+ending,code};
+  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+'<script>'+headerNetwork+'</script>'+ending,code};
 }
 export function verifySource(module){
   const dir='upstream/'+module;
@@ -81,7 +94,7 @@ export function generate(){
   }
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'prep-v1.2.0-integration-r3'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'header-standardization-r1'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){

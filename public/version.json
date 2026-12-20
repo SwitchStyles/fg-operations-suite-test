@@ -1,5 +1,5 @@
 {
-  "suiteVersion": "1.0.0",
+  "suiteVersion": "1.0.1",
   "environment": "TEST",
   "storageSchema": 1,
   "modules": {
@@ -161,5 +161,5 @@
   "commit": "__BUILD_SHA__",
   "built": "__BUILD_TIME__",
   "phase": "expandable-architecture",
-  "revision": "prep-v1.2.0-integration-r3"
+  "revision": "header-standardization-r1"
 }

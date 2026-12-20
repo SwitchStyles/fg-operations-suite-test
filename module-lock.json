@@ -1,5 +1,5 @@
 {
-  "suiteVersion": "1.0.0",
+  "suiteVersion": "1.0.1",
   "environment": "TEST",
   "storageSchema": 1,
   "modules": {
