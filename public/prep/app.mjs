@@ -22,7 +22,7 @@ function theme(){
  toggle.setAttribute('aria-label','Switch to '+target+' mode');toggle.title='Switch to '+target+' mode';
  document.querySelector('meta[name=theme-color]').content=appearance==='dark'?'#101216':'#f5f6f8';
 }
-function network(){$('network').textContent=navigator.onLine?'Online':'Offline'}
+function network(){const el=$('network');el.textContent=navigator.onLine?'Online':'Offline';el.dataset.online=String(navigator.onLine)}
 function disabled(){return busy||failed?' disabled':''}
 function nav(){document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-current',b.dataset.view===view?'page':'false');b.disabled=busy||failed});$('themeToggle').disabled=busy||failed}
 let rollingStart=null,manageStart=null,followingToday=false,calendarDay=localToday();
