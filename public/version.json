@@ -164,6 +164,13 @@
       }
     }
   },
+  "historicalMetadataException": {
+    "module": "order",
+    "commit": "c6dd9b06c374113debd1084ca8738f0c81c10548",
+    "path": "docs/header-standardization-r1-release.md",
+    "sha256": "875c80979c7ba683b227e3fdfe5328fb0e85dcb578d87130a4a6987bb29e3672",
+    "scope": "Non-runtime historical release note omitted from TEST checkout; original source digest retained; not evidence of Hub physical verification."
+  },
   "commit": "__BUILD_SHA__",
   "built": "__BUILD_TIME__",
   "phase": "expandable-architecture",

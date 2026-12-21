@@ -46,9 +46,28 @@ export function transform(module,html){
   markup=markup.replaceAll('Local storage','Suite storage').replace('Saved on this device when browser storage is available.','Saved in isolated Suite TEST storage.');
   return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+ending,code};
 }
-export function verifySource(module){
+// Approved v1.0.2 TEST scope exception. This is not a runtime, test, or
+// deployment artifact. Bind the one omitted historical note to its immutable
+// upstream commit and digest; retain its entry in the complete upstream lock.
+const historicalMetadataException=Object.freeze({
+  module:'order',
+  commit:'c6dd9b06c374113debd1084ca8738f0c81c10548',
+  path:'docs/header-standardization-r1-release.md',
+  sha256:'875c80979c7ba683b227e3fdfe5328fb0e85dcb578d87130a4a6987bb29e3672',
+  scope:'Non-runtime historical release note omitted from TEST checkout; original source digest retained; not evidence of Hub physical verification.'
+});
+export function verifySource(module,sourceLock=lock){
   const dir='upstream/'+module;
-  for(const [file,hash] of Object.entries(lock.modules[module].files))assert.equal(sha(fs.readFileSync(dir+'/'+file)),hash,module+'/'+file);
+  const exception=sourceLock.historicalMetadataException;
+  if(sourceLock.modules.order.commit===historicalMetadataException.commit){
+    assert.deepEqual(exception,historicalMetadataException,'Historical metadata exception differs from approved scope');
+    assert.equal(sourceLock.modules.order.files[exception.path],exception.sha256,'Original upstream digest must remain pinned');
+    assert.equal(fs.existsSync('upstream/order/'+exception.path),false,'Historical metadata must not be copied into this TEST revision');
+  }else assert.equal(exception,undefined,'Historical metadata exception cannot apply to another Order release');
+  for(const [file,hash] of Object.entries(sourceLock.modules[module].files)){
+    if(exception&&module===exception.module&&file===exception.path)continue;
+    assert.equal(sha(fs.readFileSync(dir+'/'+file)),hash,module+'/'+file);
+  }
 }
 export function generate(){
   const knownDirectories=new Set(['shared','fixtures','migration','settings',...applications.map(m=>m.id)]);

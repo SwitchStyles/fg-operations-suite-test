@@ -9,6 +9,7 @@ assert.equal(c.commit,requested,'Candidate is stale');assert.ok(eligible(module,
 const dir='.candidate/'+module;const files=await retrieve(c,dir);
 if(module==='prep')prepCompatibility('upstream/prep',dir,c.version);else compatibility(module,fs.readFileSync('upstream/'+module+'/index.html','utf8'),fs.readFileSync(dir+'/index.html','utf8'));
 fs.rmSync('upstream/'+module,{recursive:true});fs.cpSync(dir,'upstream/'+module,{recursive:true});
+if(module==='order')delete lock.historicalMetadataException; // Full retrieval of a later Order commit; prior exception cannot transfer.
 lock.modules[module]={version:c.version,repository:c.repository,commit:c.commit,files,...(module==='prep'?{storageSchema:1,backupSchema:1}:{})};
 fs.writeFileSync('module-lock.json',JSON.stringify(lock,null,2)+'\n');
 console.log('Candidate '+candidateBranch(module,c.commit)+' generated; no remote branch or deploy authorized');

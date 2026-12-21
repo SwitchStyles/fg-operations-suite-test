@@ -178,7 +178,7 @@ Presentation-only overlay of the certified pinned Inventory v2.0.0, Order v2.0.0
 Baseline protected TEST main: cbdaa5f2cd77a00e8e5043a6224460733ff0d290.
 Production Hub remains untouched. All three certified production snapshots are reconciled
 to Inventory 2.0.1 (9eda087), Order 2.0.1 (c6dd9b0), and Prep 1.2.1
-(6ec28b2). Each of the 126 upstream files is pinned by SHA-256. The three
+(6ec28b2). All 126 upstream file digests remain pinned by SHA-256; 125 source files are present and verified. One approved historical Order release-note metadata exception is described below. The three
 source trees contain the previously certified headers and artwork, so the Hub
 does not overlay a second network listener or graphic.
 
@@ -213,3 +213,17 @@ The new baseline comprises 32 additional logical checks (80 executions).
 CI must report exact counts, zero failures, skips and flakes.
 Physical iPhone verification, then separate explicit production approval, remain
 mandatory. See docs/navigation-layout-r1-physical.md. Use synthetic data only.
+
+
+### Approved historical metadata exception (v1.0.2 TEST Revision 1)
+
+The Order Calculator v2.0.1 historical documentation file
+`docs/header-standardization-r1-release.md` at certified source commit
+`c6dd9b06c374113debd1084ca8738f0c81c10548` is not copied into this Hub TEST
+checkout. Its original SHA-256 digest remains in the upstream manifest and
+the single explicit exception record. The verifier requires that exact path,
+commit, digest and absence; it rejects any altered exception and continues
+to verify every other pinned source file. A later Order source update cannot
+inherit the exception. No runtime, calculator, test, deployment or artwork
+file is excluded. The historical note is not evidence of this Hub revision's
+physical verification. This Hub's physical gate remains pending.

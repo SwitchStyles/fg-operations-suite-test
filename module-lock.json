@@ -163,5 +163,12 @@
         "tests/unit.test.mjs": "d22a4967a3cc37fd81dd0aee79318ed399cc9284ca2ce6551f201066dd798b00"
       }
     }
+  },
+  "historicalMetadataException": {
+    "module": "order",
+    "commit": "c6dd9b06c374113debd1084ca8738f0c81c10548",
+    "path": "docs/header-standardization-r1-release.md",
+    "sha256": "875c80979c7ba683b227e3fdfe5328fb0e85dcb578d87130a4a6987bb29e3672",
+    "scope": "Non-runtime historical release note omitted from TEST checkout; original source digest retained; not evidence of Hub physical verification."
   }
 }
