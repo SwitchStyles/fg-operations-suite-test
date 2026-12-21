@@ -201,8 +201,8 @@ Regression lanes (execution counts, not claimed results):
 | Order mapped | 226 |
 | Prep mapped | 860 |
 | Hub Node | 196 |
-| Hub browser (106 x 3) | 318 |
-| **Total** | **3,190** |
+| Hub browser (107 x 3) | 321 |
+| **Total** | **3,193** |
 
 The standalone 17 header cases per supported engine are executed unchanged in
 reference lanes. They use standalone deployment/identity/offline fixture routes;
@@ -227,3 +227,16 @@ to verify every other pinned source file. A later Order source update cannot
 inherit the exception. No runtime, calculator, test, deployment or artwork
 file is excluded. The historical note is not evidence of this Hub revision's
 physical verification. This Hub's physical gate remains pending.
+
+
+### Deployment-gate startup recovery
+
+The protected deployment rerun exposed an intermittent missing service-worker
+controller after rapid first-load navigation. The Hub now requests a claim
+from an already activated scoped worker until control is established; if
+registration did not finish, it retries registration only when online. No
+page reload, waiting-worker activation, storage changes, or weakened
+installation verification are involved. The original tests remain unchanged.
+One additional browser scenario per engine simulates a missed activation
+claim and requires recovery, saved data, navigation and no waiting-update
+activation. Final target: 3,193 executions.

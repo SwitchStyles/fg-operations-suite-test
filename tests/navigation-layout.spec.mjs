@@ -9,3 +9,19 @@ for(const [route,label] of routes){
  test(label+' active state and artwork remain visible in light and dark',async({page:p})=>{for(const colorScheme of ['light','dark']){await p.emulateMedia({colorScheme});await open(p,route);const n=p.locator('.suite-nav');await expect(n.locator('[aria-current=page]')).toHaveCSS('background-color','rgb(196, 30, 50)');await expect(n.locator('[aria-current=page]')).toHaveCSS('color','rgb(255, 255, 255)');for(const i of await n.locator('img:visible').all())await expect.poll(()=>i.evaluate(e=>e.complete&&e.naturalWidth===192)).toBe(true)}});
  test(label+' navigation returns to Hub and reaches Prep inside same tab',async({page:p,context})=>{await open(p,route);await p.locator('.suite-nav').getByRole('link',{name:'Operations Hub',exact:true}).click();await expect(p).toHaveURL(base);await p.locator('.suite-nav').getByRole('link',{name:'Prep',exact:true}).click();await expect(p).toHaveURL(base+'prep/');await p.waitForFunction(()=>window.suiteModuleReady===true);expect(context.pages()).toHaveLength(1)});
 }
+
+test('active verified worker recovers a page that missed initial claim',async({page:p,request})=>{
+ await request.post('http://127.0.0.1:4173/__control/no-claim');
+ await open(p,'inventory/');
+ await expect.poll(()=>p.evaluate(()=>navigator.serviceWorker.controller?.state),{timeout:20000}).toBe('activated');
+ await expect(p.locator('#suite-update-status')).toHaveText('Offline assets ready');
+ await p.locator('#weight').fill('14.8');
+ await p.evaluate(()=>window.suiteStorage.flush());
+ await p.locator('.suite-nav').getByRole('link',{name:'Order',exact:true}).click();
+ await expect(p).toHaveURL(base+'order/');
+ await p.waitForFunction(()=>window.suiteModuleReady===true);
+ await p.locator('.suite-nav').getByRole('link',{name:'Inventory',exact:true}).click();
+ await expect(p.locator('#result')).toHaveText('100 EA');
+ await expect.poll(()=>p.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await expect(p.locator('#suite-update')).toBeHidden();
+});

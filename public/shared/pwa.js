@@ -3,18 +3,40 @@
   const status=document.getElementById('suite-update-status'),button=document.getElementById('suite-update');
   if(!('serviceWorker' in navigator)){status.textContent='Offline installation unavailable';return}
   const sw=navigator.serviceWorker,workerURL=()=>new URL('sw.js',base);
-  let reg,deferred=false,applying=false,preparing=false,expectedURL=null;
+  let reg,deferred=false,applying=false,preparing=false,expectedURL=null,initializing=false;
   const waiting=()=>{const w=reg?.waiting,c=sw.controller;return w&&c&&c.state==='activated'&&w!==c&&w.state==='installed'&&(!expectedURL||w.scriptURL===expectedURL)?w:null};
   const check=()=>{if(applying)return;const w=waiting();button.hidden=!w;if(w&&!deferred)status.textContent='Verified TEST update available';else if(!w&&!preparing&&!deferred&&sw.controller?.state==='activated'&&!reg?.installing)status.textContent='Offline assets ready'};
-  const watch=r=>{reg=r;check();r.installing?.addEventListener('statechange',check);r.addEventListener('updatefound',()=>r.installing?.addEventListener('statechange',check))};
+  const watch=r=>{if(reg===r){check();return}reg=r;check();r.installing?.addEventListener('statechange',check);r.addEventListener('updatefound',()=>r.installing?.addEventListener('statechange',check))};
   sw.addEventListener('controllerchange',check);
   // The waiting property may lag the installing worker's statechange on some engines.
   setInterval(check,250);
-  sw.getRegistration(base.pathname).then(existing=>existing??sw.register(workerURL(),{scope:base.pathname,updateViaCache:'none'})).then(r=>{
-    watch(r);
-    const poll=()=>{if(navigator.onLine&&!reg.installing&&!reg.waiting&&!applying&&!preparing)reg.update().then(check).catch(()=>{})};
-    window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});setInterval(poll,300000);
-  }).catch(e=>{status.textContent='Offline setup failed: '+e.message});
+  // A fast navigation can land in an uncontrolled document while the first
+  // worker activates. Recover control without reloading user data, promoting
+  // a waiting build, or weakening the verified installation boundary.
+  const ensureControl=async()=>{
+    if(initializing||applying||preparing||(sw.controller&&reg))return;
+    initializing=true;
+    try{
+      let r=await sw.getRegistration(base.pathname);
+      if(!r||(!r.active&&!r.installing&&!r.waiting)){
+        if(!navigator.onLine)return;
+        r=await sw.register(workerURL(),{scope:base.pathname,updateViaCache:'none'});
+      }
+      watch(r);
+      if(!sw.controller&&r.active?.state==='activated'){
+        r.active.postMessage({type:'CLAIM_CLIENTS'});
+      }
+    }catch(e){status.textContent='Offline setup failed: '+e.message}
+    finally{initializing=false}
+  };
+  if(!status.textContent)status.textContent='Preparing offline assets…';
+  ensureControl();
+  setInterval(ensureControl,750);
+  const poll=()=>{if(navigator.onLine&&reg&&!reg.installing&&!reg.waiting&&!applying&&!preparing)reg.update().then(check).catch(()=>{})};
+  window.addEventListener('online',()=>{ensureControl();poll()});
+  window.addEventListener('pageshow',ensureControl);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){ensureControl();poll()}});
+  setInterval(poll,300000);
   window.suiteCheckUpdate=async()=>{
     if(!reg)throw Error('Offline worker is not ready');
     await reg.update();
