@@ -12,7 +12,7 @@ function standalone(certified,target){const temp=fs.mkdtempSync(path.join(os.tmp
  fs.cpSync(source+'/public',temp+'/public',{recursive:true});
  if(certified){for(const f of ['app.mjs','index.html','storage.mjs','module.mjs','sw.js','manifest.webmanifest'])fs.copyFileSync(source+'/tests/reference/certified-test/'+f,temp+'/public/'+f);fs.cpSync(source+'/tests/fixtures',temp+'/public/fixtures',{recursive:true})}
  const stamp=source+(certified?'/tests/reference/certified-test/stamp.mjs':'/scripts/stamp.mjs');
- execFileSync(process.execPath,[stamp],{cwd:temp,env:{...process.env,BUILD_SHA:certified?'064eb6ca42c1460add6dbe2d0ffa369102e2fb5f':'7b1a54d331f4786e9415d3f0b2d5909ce2e5c4d5'}});
+ execFileSync(process.execPath,[stamp],{cwd:temp,env:{...process.env,BUILD_SHA:certified?'064eb6ca42c1460add6dbe2d0ffa369102e2fb5f':'6ec28b2aba0c4988dfe74c0c336ffae7ed36faf7'}});
  fs.rmSync(target,{recursive:true,force:true});fs.cpSync(temp+'/_site',target,{recursive:true});
  }finally{fs.rmSync(temp,{recursive:true,force:true})}}
 suiteBuild('browser-test-1');standalone(true,testRoot);standalone(false,prodRoot);

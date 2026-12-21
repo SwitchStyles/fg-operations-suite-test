@@ -10,7 +10,7 @@ const fmt=n=>n===null?'—':Number(n.toFixed(4)).toLocaleString('en-US',{maximum
 const money=n=>n===undefined?'Not imported':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const dateLabel=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
 const numInput=v=>v===''?null:Number(v);
-let store,state,view='daily',weekMode='build',preview=null,busy=false,failed=false,registration=null,build={version:'1.2.0',sha:'development',environment:'PRODUCTION'},onlineReady=false;
+let store,state,view='daily',weekMode='build',preview=null,busy=false,failed=false,registration=null,build={version:'1.2.1',sha:'development',environment:'PRODUCTION'},onlineReady=false;
 function tell(message,error=false){status.textContent=message;status.classList.toggle('error',error)}
 const appearanceQuery=matchMedia('(prefers-color-scheme: dark)');
 const systemAppearance=()=>matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
@@ -197,7 +197,7 @@ async function persist(next,message,snapshot=false){
 }
 function guarded(fn){try{return fn()}catch(e){tell(e.message,true)}}
 function navigate(v){if(busy||failed)return;view=v;preview=null;afPreview=null;afImportError='';render()}
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function download(name,text,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 async function readFile(input,kind){if(!input.files?.length)return;const file=input.files[0];try{if(file.size>4e6||!(kind==='sales'?/\.csv$/i:/\.(csv|xlsx)$/i).test(file.name))throw Error('Choose a supported report under 4 MB');const report=kind==='sales'?parseSales(await file.text()):/\.xlsx$/i.test(file.name)?legacyFromPreProduction(await parsePreProductionFile(file.name,await file.arrayBuffer())):await morningCSV(file);const selection=kind==='forecast'?forecastSelection(state,report):null;preview={kind,report,selected:new Set(selection?.mode==='extend'?selection.missing:[]),reopen:new Set()};tell('Report validated. Review dates before applying.');render()}catch(e){preview=null;render();tell(e.message,true)}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!store)return;guarded(()=>{
  if(b.dataset.view||b.dataset.go)return navigate(b.dataset.view||b.dataset.go);

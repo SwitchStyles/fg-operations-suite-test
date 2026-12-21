@@ -5,7 +5,7 @@
     "@playwright/test": "1.56.1"
   },
   "scripts": {
-    "test": "node --test tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs",
+    "test": "node --test tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs tests/navigation-layout.test.mjs",
     "test:browser": "playwright test"
   }
 }

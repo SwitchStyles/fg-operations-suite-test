@@ -10,8 +10,8 @@ function inv(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});co
 function ord(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});const s=transform('order',src('order')).code;vm.runInContext(s.slice(0,s.indexOf('const buildCommit=')),c);return vm.runInContext('validateInputs(v);v.history.forEach(validateRecord);true',c)}
 const approvedPin=(n,initial)=>process.env.APPROVED_MODULE===n?process.env.APPROVED_COMMIT:initial;
 const candidate=(n,over={})=>({repository:repositories[n],commit:'a'.repeat(40),version:'2.1.0',regression:'success',pages:'success',liveCommit:'a'.repeat(40),...over});
-test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,approvedPin('inventory','7821dedb14a90fc9258f31dbf484a5f5bcc5b34e'));verifySource('inventory')});
-test('pinned Order source identity',()=>{assert.equal(lock.modules.order.commit,approvedPin('order','e5556cc4155c6db37a10cadfe4650e92189e468a'));verifySource('order')});
+test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,approvedPin('inventory','9eda087072348dae97cc00c0d18956faf7ea7ab7'));verifySource('inventory')});
+test('pinned Order source identity',()=>{assert.equal(lock.modules.order.commit,approvedPin('order','c6dd9b06c374113debd1084ca8738f0c81c10548'));verifySource('order')});
 test('manifest scope and path',()=>{let m=json('public/manifest.json');assert.equal(m.scope,'./');assert.equal(m.start_url,'./');assert.equal(m.id,'./');assert.equal(scope,'/fg-operations-suite-test/')});
 test('namespace isolation',()=>{assert.match(read('shared/storage.js'),/fg-suite-test-v1/);assert.doesNotMatch(read('shared/storage.js'),/localStorage|fg-suite-prod/);assert.match(read('public/sw.js'),/fg-suite-test-v1-/)});
 test('Inventory fixture valid',()=>assert.equal(inv(fixture('inventory')),true));

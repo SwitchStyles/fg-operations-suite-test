@@ -24,5 +24,12 @@ server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for i in {1..20}; do if curl -fsS http://127.0.0.1:4173/fg-operations-suite-test/ >/dev/null; then break; fi; sleep 1; done
 cd ".integrated/$1"
-node --test tests/unit.test.mjs
+node --test --test-reporter=tap tests/unit.test.mjs | tee node.log
+expected=76; [[ "$1" != order ]] || expected=48
+grep -Fx "# tests $expected" node.log
+grep -Fx "# pass $expected" node.log
+grep -Fx "# fail 0" node.log
+grep -Fx "# skipped 0" node.log
 npx playwright test
+expected_browser=92; [[ "$1" != order ]] || expected_browser=178
+node ../../scripts/check-count.mjs browser-results.json "$expected_browser"

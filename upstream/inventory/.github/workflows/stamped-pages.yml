@@ -48,9 +48,9 @@ jobs:
                curl -fsS "https://switchstyles.github.io/five-guys-inventory/sw.js?build=$GITHUB_SHA" -o /tmp/sw.js &&
                grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/root.html &&
                grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/index.html &&
-               grep -Fq "fg-inventory-cache-v2.0.0-$GITHUB_SHA" /tmp/sw.js &&
-               grep -Fq "Version 2.0.0" /tmp/index.html; then
-              echo "Verified root, index.html and service worker for $GITHUB_SHA (v2.0.0)"
+               grep -Fq "fg-inventory-cache-v2.0.1-$GITHUB_SHA" /tmp/sw.js &&
+               grep -Fq "Version 2.0.1" /tmp/index.html; then
+              echo "Verified root, index.html and service worker for $GITHUB_SHA (v2.0.1)"
               grep -oE 'data-built="[^"]+"' /tmp/index.html
               exit 0
             fi

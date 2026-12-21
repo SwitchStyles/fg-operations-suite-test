@@ -12,7 +12,7 @@ http.createServer((req,res)=>{
  if((revision===0||revision===3)&&f.endsWith('sw.js'))data=Buffer.from(data.toString().replace('__BUILD_SHA__',revision===0?'legacy-prep-1':'actual-prep-release-3'));
  if((revision===0||revision===3)&&f.endsWith('version.json')){let v=JSON.parse(data);v.commit=(revision===0?'e':'d').repeat(40);if(revision===0){v.modules.prep.version='1.0.0';v.modules.prep.commit='6a92630f1320135d9543025dddea26b0e7c9676b'}data=Buffer.from(JSON.stringify(v))}
  if(revision===2&&f.endsWith('sw.js'))data=Buffer.from(data.toString().replace('__BUILD_SHA__','synthetic-update-2'));
- if(revision===2&&f.endsWith('version.json')){let v=JSON.parse(data);v.commit='b'.repeat(40);v.modules.inventory.version='2.0.1';v.modules.compatibility.version='1.0.1';v.modules.prep.version=prepNext;v.modules.prep.commit='c'.repeat(40);data=Buffer.from(JSON.stringify(v))}
+ if(revision===2&&f.endsWith('version.json')){let v=JSON.parse(data);v.commit='b'.repeat(40);v.modules.inventory.version='2.0.2';v.modules.compatibility.version='1.0.1';v.modules.prep.version=prepNext;v.modules.prep.commit='c'.repeat(40);data=Buffer.from(JSON.stringify(v))}
  if(revision===2&&f.endsWith('prep/module.mjs'))data=Buffer.from(data.toString().replace("version:'"+prepVersion+"'","version:'"+prepNext+"'"));
  if(revision===2&&f.endsWith('prep/index.html'))data=Buffer.from(data.toString().replace('<small>v'+prepVersion+'</small>','<small>v'+prepNext+'</small>'));
  res.end(data);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {generate} from '../integration/build.mjs';
 generate();
-const excludes={inventory:['production-upgrade-v200.spec.mjs','release.spec.mjs'],order:['production-upgrade-v200.spec.mjs','release.spec.mjs']};
+const excludes={inventory:['production-upgrade-v200.spec.mjs','release.spec.mjs','header-standard.spec.mjs'],order:['production-upgrade-v200.spec.mjs','release.spec.mjs','header-standard.spec.mjs']};
 for(const n of ['inventory','order']){
  const dest='.integrated/'+n, upstream='upstream/'+n;
  fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});
