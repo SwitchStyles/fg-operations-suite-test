@@ -25,3 +25,39 @@ test('active verified worker recovers a page that missed initial claim',async({p
  await expect.poll(()=>p.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
  await expect(p.locator('#suite-update')).toBeHidden();
 });
+
+test('Prep manual keyboard scroll stays stable when offline assets become ready',async({page:p})=>{
+ // Hold first registration until the focused user has explicitly scrolled.
+ // Release the actual verified worker; do not simulate its ready status.
+ await p.addInitScript(()=>{
+   const sw=navigator.serviceWorker,register=sw.register.bind(sw);
+   const gate=new Promise(resolve=>{window.releaseSuiteWorker=resolve});
+   sw.register=async(...args)=>{await gate;return register(...args)};
+ });
+ await open(p,'prep/');
+ await p.setViewportSize({width:320,height:844});
+ await expect(p.locator('#suite-update-status')).toHaveText('Preparing offline assets…');
+ await p.locator('#bottomNav').getByRole('button',{name:'Settings',exact:true}).click();
+ p.once('dialog',d=>d.accept());
+ await p.locator('#restore-file').setInputFiles('public/fixtures/prep.json');
+ await expect(p.locator('#status')).toHaveText('Backup restored');
+ await p.locator('#bottomNav').getByRole('button',{name:'Daily',exact:true}).click();
+ await p.locator('#carry-beef').focus();
+ await p.evaluate(()=>document.dispatchEvent(new Event('touchstart',{bubbles:true,cancelable:true})));
+ await p.setViewportSize({width:320,height:430});
+ await expect(p.locator('#entry-context')).toBeVisible();
+ await p.evaluate(()=>document.dispatchEvent(new Event('touchmove',{bubbles:true,cancelable:true})));
+ const before=await p.evaluate(()=>{
+   const start=scrollY;window.scrollTo(0,start+380);
+   return {start,y:scrollY,height:document.querySelector('.suite-bar').getBoundingClientRect().height};
+ });
+ expect(before.y).toBeGreaterThan(before.start+100);
+ await p.evaluate(()=>window.releaseSuiteWorker());
+ await expect(p.locator('#suite-update-status')).toHaveText('Offline assets ready',{timeout:20000});
+ await p.waitForTimeout(380);
+ const after=await p.evaluate(()=>({y:scrollY,height:document.querySelector('.suite-bar').getBoundingClientRect().height}));
+ expect(Math.abs(after.height-before.height)).toBeLessThanOrEqual(1);
+ expect(Math.abs(after.y-before.y)).toBeLessThanOrEqual(2);
+ await expect(p.locator('#carry-beef')).toBeFocused();
+ await expect(p.locator('#carry-beef')).toHaveValue('1.25');
+});

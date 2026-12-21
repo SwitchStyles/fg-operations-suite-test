@@ -22,3 +22,13 @@ body.prep-module.keyboard-entry .suite-bar{display:flex}
 @media print{.suite-bar,.suite-nav{display:none!important}}
 
 .suite-bar{padding-top:max(6px,env(safe-area-inset-top))}
+
+/* Reserve a dedicated narrow-screen status row. Worker readiness must not
+   reflow the calculator above a user's manually scrolled numeric entry. */
+@media(max-width:600px){
+ .suite-indicators{display:grid;grid-template-columns:max-content minmax(0,1fr)}
+ .suite-indicators .test{justify-self:start}
+ .suite-indicators #suite-update-status{grid-column:1/-1;min-height:1.3em!important}
+ .suite-indicators #suite-update-status:empty{display:block!important}
+ .suite-indicators #suite-update{grid-column:1/-1;justify-self:start}
+}

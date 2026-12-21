@@ -201,8 +201,8 @@ Regression lanes (execution counts, not claimed results):
 | Order mapped | 226 |
 | Prep mapped | 860 |
 | Hub Node | 196 |
-| Hub browser (107 x 3) | 321 |
-| **Total** | **3,193** |
+| Hub browser (108 x 3) | 324 |
+| **Total** | **3,196** |
 
 The standalone 17 header cases per supported engine are executed unchanged in
 reference lanes. They use standalone deployment/identity/offline fixture routes;
@@ -239,4 +239,16 @@ page reload, waiting-worker activation, storage changes, or weakened
 installation verification are involved. The original tests remain unchanged.
 One additional browser scenario per engine simulates a missed activation
 claim and requires recovery, saved data, navigation and no waiting-update
-activation. Final target: 3,193 executions.
+activation. Final target after this scenario: 3,193 executions.
+
+### Deployment-gate narrow-screen status stability
+
+The merged deployment's mapped Prep Firefox lane exposed two keyboard-scroll
+assertion failures of 18.3 pixels. The exact row-height shift is reproducible
+when the Hub worker status wraps during installation and collapses when assets
+are ready. Reserve an independent status row on narrow screens; preserve
+all status text, update controls, Prep keyboard behavior, and upstream files.
+A new deterministic scenario with actual delayed worker registration verifies
+stable header height, manual scroll position, focus and stored carryover on
+all three browser engines. All previous assertions remain unchanged.
+Final target: 3,196 executions.
