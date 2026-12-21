@@ -20,3 +20,6 @@ label{display:block;margin:10px 0 4px}input[type=number],select{width:100%;min-h
 .module-card-icon{display:block;width:44px;height:44px;flex:none;object-fit:contain;border-radius:10px}
 .module-card-title{min-width:0;flex:1;overflow-wrap:anywhere}
 .module-card-title p{margin:2px 0 0}
+
+/* Diagnostics can display unbroken 40/64-character source identities. */
+#diagnostics{overflow-wrap:anywhere;min-width:0}

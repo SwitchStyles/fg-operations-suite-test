@@ -55,6 +55,15 @@ export function offlineAssets(publicDir='public'){
  return [...files,...aliases].sort();
 }
 export const htmlEscape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-export function nav(relative='../'){return ['<a data-suite-nav href="'+relative+'">Operations Hub</a>',...applications.map(m=>'<a data-suite-nav '+(m.visibility==='developer'?'data-developer hidden ':'')+'href="'+relative+m.route+'">'+htmlEscape(m.label)+'</a>'),'<a data-suite-nav href="'+relative+'migration/">Migration</a>'].join('')}
+export function nav(relative='../',current=''){
+ const entries=[{id:'hub',label:'Operations Hub',route:'',icon:'icon-192.png'},...applications,{id:'migration',label:'Migration',route:'migration/'},{id:'settings',label:'Build diagnostics',route:'settings/'}];
+ return '<div class="suite-nav" role="navigation" aria-label="Operations Hub navigation">'+entries.map(m=>{
+  const active=m.id===current,developer=m.visibility==='developer';
+  return '<a data-suite-nav '+(developer?'data-developer hidden ':'')+'href="'+htmlEscape(relative+m.route)+'"'+(active?' aria-current="page"':'')+' class="suite-link"'+(m.icon?'':' data-utility')+'>'+ (m.icon?'<img src="'+htmlEscape(relative+m.icon)+'" width="24" height="24" alt="">':'')+'<span>'+htmlEscape(m.label)+'</span></a>';
+ }).join('')+'</div>';
+}
+export function moduleBar(module){
+ return '<div class="suite-bar">'+nav('../',module)+'<div class="suite-indicators"><span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status" role="status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div></div>';
+}
 export function cards(){return applications.map(m=>'<article data-module="'+m.id+'" '+(m.visibility==='developer'?'data-developer hidden':'')+'><div class="module-card-heading"><img class="module-card-icon" src="'+htmlEscape(m.icon)+'" width="44" height="44" alt=""><div class="module-card-title"><h3>'+htmlEscape(m.name)+'</h3><p id="'+m.id+'-version">Loading integrated version…</p></div></div><a href="'+m.route+'">Open '+htmlEscape(m.label)+'</a></article>').join('')}
 export function nativeCompatibility(previous,next){assert.equal(next.contract,previous.contract,'Contract conflict');assert.equal(next.storageSchema,previous.storageSchema,'Storage schema conflict');assert.equal(next.backupSchema,previous.backupSchema,'Backup schema conflict');assert.equal(next.id,previous.id,'Module identity conflict');assert.deepEqual(next.capabilities,previous.capabilities,'Capability conflict');assert.match(next.version,/^\d+\.\d+\.\d+$/);return true}

@@ -4,22 +4,17 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {applications,upstream,native,externalNative,byId,verifyNative,offlineAssets,nav,cards,htmlEscape,registry,contract} from './registry.mjs';
+import {applications,upstream,native,externalNative,byId,verifyNative,offlineAssets,nav,moduleBar,cards,htmlEscape,registry,contract} from './registry.mjs';
 const lock=JSON.parse(fs.readFileSync('module-lock.json'));
 export const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 export function replaceOnce(source,before,after){assert.equal(source.split(before).length,2,'Adapter conflict: '+before.slice(0,90));return source.replace(before,()=>after)}
 
-// Header standardization overlay; certified upstream bytes and module version pins stay unchanged.
-const headerStatus="<div class=\"header-status\"><span id=\"network\" role=\"status\" aria-live=\"polite\" title=\"Browser-reported network connectivity\">Online</span></div>";
-const headerNetwork="function updateHeaderNetwork(){const el=document.getElementById('network');if(!el)return;el.textContent=navigator.onLine?'Online':'Offline';el.dataset.online=String(navigator.onLine)}updateHeaderNetwork();window.addEventListener('online',updateHeaderNetwork);window.addEventListener('offline',updateHeaderNetwork);";
-const headerCss="\n/* Certified header presentation only; preserve navigation and storage. */\n.app-mark{width:44px;height:44px;border-radius:12px;object-fit:contain;display:block;flex:none;background:transparent}\n.brand-row{gap:11px}.brand-name{overflow-wrap:anywhere}.brand-meta{line-height:1.3}.header-status{display:flex;justify-content:flex-end;margin-top:6px}#network{font-size:11px;line-height:1.2;border:1px solid var(--stroke);border-radius:8px;padding:3px 7px;color:var(--ink);background:var(--surface-soft)}#network[data-online=\"true\"]{color:#17673e}#network[data-online=\"false\"]{color:#875100}\nhtml[data-theme=dark] #network[data-online=\"true\"],body.dark #network[data-online=\"true\"]{color:#83dba5}html[data-theme=dark] #network[data-online=\"false\"],body.dark #network[data-online=\"false\"]{color:#ffcf66}\n#themeToggle{width:44px;height:44px;min-width:44px;min-height:44px;padding:4px;line-height:1;display:grid;place-items:center}\n@media(max-width:360px){.brand-name{font-size:17px}.brand-row{gap:10px}}\n";
+// Header presentation is now part of the certified standalone source.
 export function standardizeLegacyHeader(html,module){
- const title=module==='inventory'?'Inventory Calculator':'Order Calculator';
- const version=lock.modules[module].version;
- const out=html.replace(/<div class="app-mark"><svg[\s\S]*?<\/svg><\/div>/,'<img class="app-mark" src="./icon-192.png" width="44" height="44" alt="">').replace(/<h1 class="brand-name">[^<]+<\/h1>/,'<h1 class="brand-name">'+title+'</h1>').replace(/(<(?:div|small) class="brand-meta">)[^<]+(<\/(?:div|small)>)/,'$1v'+version+'$2').replace(/(<button[^>]*id="themeToggle"[^>]*>[^<]+<\/button><\/div>)/,'$1'+headerStatus).replace('</style>',headerCss+'</style>');
- assert.ok(out.includes(headerStatus)&&out.includes('src="./icon-192.png"'));return out;
+ assert.ok(html.includes('src="./icon-192.png"')&&html.includes('id="network"'));
+ assert.ok(html.includes('v'+lock.modules[module].version));
+ return html;
 }
-
 export function transform(module,html){
   const split=html.split('<script>');assert.equal(split.length,2,'Expected one classic script');
   let [markup,rest]=split;const [script,ending]=rest.split('</script>');assert.ok(ending!==undefined);
@@ -46,14 +41,33 @@ export function transform(module,html){
   markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"').replace(/href="(?:\.\/)?icon-\d+\.png"/g,'href="../icon-192.png"');
   markup=standardizeLegacyHeader(markup,module);
   markup=markup.replace('</style>','</style><link rel="stylesheet" href="../shared/suite.css">');
-  const bar='<div class="suite-bar">'+nav()+'<span class="test">TEST · synthetic data only</span><span class="suite-status" id="suite-storage-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
+  const bar=moduleBar(module);
   markup=module==='inventory'?replaceOnce(markup,'<main>',bar+'<main>'):replaceOnce(markup,'<body>','<body>'+bar);
   markup=markup.replaceAll('Local storage','Suite storage').replace('Saved on this device when browser storage is available.','Saved in isolated Suite TEST storage.');
-  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+'<script>'+headerNetwork+'</script>'+ending,code};
+  return {html:markup+'<script src="../shared/storage.js"></script><script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script src="../shared/module-boot.js"></script>'+ending,code};
 }
-export function verifySource(module){
+// Approved v1.0.2 TEST scope exception. This is not a runtime, test, or
+// deployment artifact. Bind the one omitted historical note to its immutable
+// upstream commit and digest; retain its entry in the complete upstream lock.
+const historicalMetadataException=Object.freeze({
+  module:'order',
+  commit:'c6dd9b06c374113debd1084ca8738f0c81c10548',
+  path:'docs/header-standardization-r1-release.md',
+  sha256:'875c80979c7ba683b227e3fdfe5328fb0e85dcb578d87130a4a6987bb29e3672',
+  scope:'Non-runtime historical release note omitted from TEST checkout; original source digest retained; not evidence of Hub physical verification.'
+});
+export function verifySource(module,sourceLock=lock){
   const dir='upstream/'+module;
-  for(const [file,hash] of Object.entries(lock.modules[module].files))assert.equal(sha(fs.readFileSync(dir+'/'+file)),hash,module+'/'+file);
+  const exception=sourceLock.historicalMetadataException;
+  if(sourceLock.modules.order.commit===historicalMetadataException.commit){
+    assert.deepEqual(exception,historicalMetadataException,'Historical metadata exception differs from approved scope');
+    assert.equal(sourceLock.modules.order.files[exception.path],exception.sha256,'Original upstream digest must remain pinned');
+    assert.equal(fs.existsSync('upstream/order/'+exception.path),false,'Historical metadata must not be copied into this TEST revision');
+  }else assert.equal(exception,undefined,'Historical metadata exception cannot apply to another Order release');
+  for(const [file,hash] of Object.entries(sourceLock.modules[module].files)){
+    if(exception&&module===exception.module&&file===exception.path)continue;
+    assert.equal(sha(fs.readFileSync(dir+'/'+file)),hash,module+'/'+file);
+  }
 }
 export function generate(){
   const knownDirectories=new Set(['shared','fixtures','migration','settings',...applications.map(m=>m.id)]);
@@ -76,12 +90,13 @@ export function generate(){
     assert.equal(pin.repository,m.source.repository);assert.match(pin.commit,/^[a-f0-9]{40}$/);
     for(const k of ['version','storageSchema','backupSchema'])assert.equal(pin[k],d[k]);
     assert.equal(d.contract,contract.version);assert.deepEqual(d.capabilities,m.capabilities);
-    const bar='<div class="suite-bar">'+nav()+'<span class="test">TEST · synthetic data only</span><span id="suite-storage-status" class="suite-status">Preparing storage…</span><span id="suite-update-status" role="status"></span><button id="suite-update" hidden>Update TEST</button></div>';
+    const bar=moduleBar(m.id);
     const transformed=transformPrep(dir,bar),dest='public/'+m.route;fs.mkdirSync(dest,{recursive:true});
     for(const f of m.assets){if(f in transformed)fs.writeFileSync(dest+f,transformed[f]);else fs.copyFileSync(dir+'/public/'+f,dest+f)}
   }
   for(const f of fs.readdirSync('shared'))fs.copyFileSync('shared/'+f,'public/shared/'+f);
-  fs.writeFileSync('public/index.html',fs.readFileSync('templates/dashboard.html','utf8').replace('<!-- CONFIGURED_MODULES -->',cards()));
+  fs.writeFileSync('public/index.html',fs.readFileSync('templates/dashboard.html','utf8').replace('<!-- CONFIGURED_MODULES -->',cards()).replace('<!-- SUITE_NAV -->',nav('./','hub')));
+  for(const [route,template] of [['migration','migration'],['settings','settings']])fs.writeFileSync('public/'+route+'/index.html',fs.readFileSync('templates/'+template+'.html','utf8').replace('<!-- SUITE_NAV -->',nav('../',route)));
   for(const m of native){
     verifyNative(m,lock);
     const descriptorSource=fs.readFileSync(m.source.directory+'/module.mjs','utf8');
@@ -94,10 +109,10 @@ export function generate(){
   }
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'header-standardization-r1'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'navigation-layout-r1'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){
-  return fs.readFileSync('templates/calculator/index.html','utf8').replaceAll('__MODULE_NAME__',htmlEscape(m.name)).replaceAll('__BASE__',standalone?'./':'../').replace('__NAV__',standalone?'':nav()).replace('__ENVIRONMENT__',standalone?'standalone-test':'suite-test');
+  return fs.readFileSync('templates/calculator/index.html','utf8').replaceAll('__MODULE_NAME__',htmlEscape(m.name)).replaceAll('__BASE__',standalone?'./':'../').replace('__NAV__',standalone?'':nav('../',m.id)).replace('__ENVIRONMENT__',standalone?'standalone-test':'suite-test');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===new URL(import.meta.url).pathname)generate();

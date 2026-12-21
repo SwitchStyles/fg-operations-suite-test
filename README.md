@@ -172,3 +172,58 @@ separate production release decision.
 
 ## v1.0.1 TEST Revision 1 — header standardization
 Presentation-only overlay of the certified pinned Inventory v2.0.0, Order v2.0.0 and Prep v1.2.0 sources. Existing standalone TEST patch releases are not production-certified pins. Adds 17 browser scenarios per engine; 68 across the four TEST repositories. No production promotion without owner approval. See docs/header-standardization-r1-physical.md.
+
+## v1.0.2 TEST Revision 1 — Navigation and Layout Refinement
+
+Baseline protected TEST main: cbdaa5f2cd77a00e8e5043a6224460733ff0d290.
+Production Hub remains untouched. All three certified production snapshots are reconciled
+to Inventory 2.0.1 (9eda087), Order 2.0.1 (c6dd9b0), and Prep 1.2.1
+(6ec28b2). All 126 upstream file digests remain pinned by SHA-256; 125 source files are present and verified. One approved historical Order release-note metadata exception is described below. The three
+source trees contain the previously certified headers and artwork, so the Hub
+does not overlay a second network listener or graphic.
+
+Registry-derived navigation is placed above each calculator header and on
+dashboard, migration, and diagnostics; active links use aria-current and red,
+developer links retain visibility gating, and all module icon images are local
+and pinned. Layout changes are Suite-only, with compact status messages,
+visible failures/recovery/update controls, safe areas, and existing keyboard
+and print protections. Storage namespaces, schemas, backups, transaction
+boundaries and worker scope are unchanged.
+
+Regression lanes (execution counts, not claimed results):
+
+| Lane | Target |
+|---|---:|
+| Inventory standalone | 222 |
+| Order standalone | 272 |
+| Prep standalone | 928 |
+| Inventory mapped | 168 |
+| Order mapped | 226 |
+| Prep mapped | 860 |
+| Hub Node | 196 |
+| Hub browser (106 x 3) | 318 |
+| **Total** | **3,190** |
+
+The standalone 17 header cases per supported engine are executed unchanged in
+reference lanes. They use standalone deployment/identity/offline fixture routes;
+the retained 17 Hub header scenarios and 24 added Hub navigation scenarios test
+the integrated equivalents, with 8 further Node checks. All pre-existing mapped
+cases remain; release-specific version expectations follow the new pinned sources.
+The new baseline comprises 32 additional logical checks (80 executions).
+CI must report exact counts, zero failures, skips and flakes.
+Physical iPhone verification, then separate explicit production approval, remain
+mandatory. See docs/navigation-layout-r1-physical.md. Use synthetic data only.
+
+
+### Approved historical metadata exception (v1.0.2 TEST Revision 1)
+
+The Order Calculator v2.0.1 historical documentation file
+`docs/header-standardization-r1-release.md` at certified source commit
+`c6dd9b06c374113debd1084ca8738f0c81c10548` is not copied into this Hub TEST
+checkout. Its original SHA-256 digest remains in the upstream manifest and
+the single explicit exception record. The verifier requires that exact path,
+commit, digest and absence; it rejects any altered exception and continues
+to verify every other pinned source file. A later Order source update cannot
+inherit the exception. No runtime, calculator, test, deployment or artwork
+file is excluded. The historical note is not evidence of this Hub revision's
+physical verification. This Hub's physical gate remains pending.

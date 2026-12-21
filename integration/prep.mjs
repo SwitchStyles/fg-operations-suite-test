@@ -16,10 +16,8 @@ export function transformPrep(dir,bar){
  html=replace(html,'<title>Prep Calculator</title>','<link rel="stylesheet" href="../shared/suite.css"><title>Prep Calculator | Operations Hub TEST</title>');
  html=replace(html,'<body>','<body class="prep-module">');
  if(html.includes('id="report-panel"'))html=replace(html,'</head>','<style>@media print{.suite-bar{display:none!important}}</style></head>');
- html=replace(html,'<span id="network">Online</span>',"<span id=\"network\" role=\"status\" aria-live=\"polite\" title=\"Browser-reported network connectivity\">Online</span>");
- app=replace(app,"function network(){$('network').textContent=navigator.onLine?'Online':'Offline'}","function network(){const el=$('network');el.textContent=navigator.onLine?'Online':'Offline';el.dataset.online=String(navigator.onLine)}");
- html=replace(html,'</head>','<style>'+"\n/* Shared header standard, preserving Prep layout and theme persistence. */\n.brand img{width:44px;height:44px;flex:none;object-fit:contain;border-radius:12px}.brand h1{overflow-wrap:anywhere}.brand small{line-height:1.3}#network{font-size:11px;line-height:1.2;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 7px}#network[data-online=\"true\"]{color:#17673e}#network[data-online=\"false\"]{color:#875100}html[data-theme=dark] #network[data-online=\"true\"]{color:#83dba5}html[data-theme=dark] #network[data-online=\"false\"]{color:#ffcf66}@media(max-width:360px){.brand{gap:10px}}\n"+'</style></head>');
- html=replace(html,'</header>','</header>'+bar);
+ assert.ok(html.includes('id="network" role="status"')&&app.includes('el.dataset.online=String(navigator.onLine)'),'Certified Prep header missing');
+ html=replace(html,'<header class="app-header">',bar+'<header class="app-header">');
  const updateText=html.includes('A new Prep Calculator build is ready.')?'A new Prep Calculator build is ready.':'A new Prep build is ready.';
  html=replace(html,'<div id="update" hidden><p>'+updateText+' Save your work before switching.</p><button id="apply-update">Install update</button></div>','');
  html=replace(html,'<script type="module" src="./app.mjs"></script>','<script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script type="module" src="./app.mjs"></script>');
