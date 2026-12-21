@@ -28,7 +28,7 @@ jobs:
           grep -Fx '# skipped 0' suite-node.log
       - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}
       - run: npm run test:browser -- --project=${{ matrix.browser }}
-      - run: node scripts/check-count.mjs browser-results.json 106
+      - run: node scripts/check-count.mjs browser-results.json 107
       - uses: actions/upload-artifact@v6
         if: always()
         with:
