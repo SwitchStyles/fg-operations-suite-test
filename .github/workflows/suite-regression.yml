@@ -22,8 +22,8 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=tap tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs tests/navigation-layout.test.mjs | tee suite-node.log
-          grep -Fx '# tests 196' suite-node.log
-          grep -Fx '# pass 196' suite-node.log
+          grep -Fx '# tests 197' suite-node.log
+          grep -Fx '# pass 197' suite-node.log
           grep -Fx '# fail 0' suite-node.log
           grep -Fx '# skipped 0' suite-node.log
       - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}

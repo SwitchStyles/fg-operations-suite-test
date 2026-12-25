@@ -41,3 +41,32 @@ for(const m of publicModules){
   assert.equal(cached.filter(f=>f===m.icon).length,1);
  });
 }
+
+test('approved Hub artwork is pinned at install sizes, referenced by the manifest and precached',()=>{
+ const icons=[
+  ['icon-180.png',180,'f7fc1b747e05316168c75ebd90629f13313bb19ac00d69c7c73b69eb62c06b3f'],
+  ['icon-192.png',192,'3295994ad51345f1ec5152fc3f2f3531aa7b46d6d47de7c43b59202db89a4b0b'],
+  ['icon-512.png',512,'cb5859086e995fc051d70f8265ec7578070b8c3a342d84993fb3c1408efc8189'],
+  ['icon-maskable-512.png',512,'27d8a6bee70be5543543de8d9b7c538b7f849041f8a6e8efa9dc00b662de1ce8']
+ ];
+ const m=JSON.parse(read('public/manifest.json'));
+ assert.equal(m.id,'./');assert.equal(m.scope,'./');assert.equal(m.start_url,'./');
+ assert.deepEqual(m.icons,icons.slice(1).map(([src,n])=>({src,sizes:n+'x'+n,type:'image/png',purpose:src.includes('maskable')?'maskable':'any'})));
+ const assets=JSON.parse(read('public/sw.js').toString().match(/const assets=(\[.*\]);/)[1]);
+ for(const [src,size,hash] of icons){
+  const img=read('public/'+src);
+  assert.equal(digest(img),hash);
+  assert.equal(img.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(img.subarray(12,16).toString(),'IHDR');
+  assert.equal(img.readUInt32BE(16),size);assert.equal(img.readUInt32BE(20),size);
+  assert.equal(img[25],2,'Opaque RGB icon');
+  assert.equal(assets.filter(f=>f===src).length,1);
+  assert.ok(offlineAssets().includes(src));
+ }
+ for(const f of ['public/index.html','templates/dashboard.html']){
+  const html=read(f).toString();
+  assert.ok(html.includes('<link rel="apple-touch-icon" href="./icon-180.png">'));
+  assert.ok(html.includes('<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">'));
+  assert.ok(html.includes('<header><img src="icon-192.png" alt="">'));
+ }
+});

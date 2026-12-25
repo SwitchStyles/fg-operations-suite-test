@@ -59,12 +59,21 @@ test('approved dashboard artwork stays intact in light, dark and system themes',
   }
  }
 });
-test('all three dashboard artworks decode after an offline reload from the installed cache',async({page:p,request})=>{
+test('all calculator and Hub artworks decode after an offline reload from the installed cache',async({page:p,request})=>{
  await p.goto(base);await icons(p);
  await expect(p.locator('#suite-update-status')).toHaveText('Offline assets ready',{timeout:20000});
  await request.post(control+'offline');
  try{
   await p.reload();await icons(p);
+  const hub=p.locator('header > img');
+  await expect(hub).toHaveAttribute('src','icon-192.png');
+  await expect.poll(()=>hub.evaluate(e=>[e.complete,e.naturalWidth,e.naturalHeight])).toEqual([true,192,192]);
+  const navIcon=p.locator('.suite-nav a[aria-current=page] img');
+  await expect(navIcon).toHaveAttribute('src','./icon-192.png');
+  for(const [src,size] of [['icon-180.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]]){
+   const decoded=await p.evaluate(async src=>{const r=await fetch(src,{cache:'no-store'});if(!r.ok)throw Error(src);const blob=await r.blob();const url=URL.createObjectURL(blob);try{const img=new Image();img.src=url;await img.decode();return [blob.type,img.naturalWidth,img.naturalHeight]}finally{URL.revokeObjectURL(url)}},src);
+   expect(decoded).toEqual(['image/png',size,size]);
+  }
   for(const id of ids){
    const result=await p.evaluate(async id=>{const r=await fetch(id+'/icon-192.png',{cache:'no-store'});return [r.ok,r.headers.get('content-type'),(await r.arrayBuffer()).byteLength]},id);
    expect(result[0]).toBe(true);expect(result[1]).toBe('image/png');expect(result[2]).toBeGreaterThan(1024);
