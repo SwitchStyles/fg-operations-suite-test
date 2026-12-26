@@ -21,6 +21,7 @@ export function transformPrep(dir,bar){
  const updateText=html.includes('A new Prep Calculator build is ready.')?'A new Prep Calculator build is ready.':'A new Prep build is ready.';
  html=replace(html,'<div id="update" hidden><p>'+updateText+' Save your work before switching.</p><button id="apply-update">Install update</button></div>','');
  html=replace(html,'<script type="module" src="./app.mjs"></script>','<script src="../shared/pwa.js"></script><script src="../shared/preferences.js"></script><script type="module" src="./app.mjs"></script>');
+ app=replace(app,"PREP_ENVIRONMENT='PRODUCTION'","PREP_ENVIRONMENT='TEST'");
  storage=replace(storage,"'fg-standalone-production-module-prep'","'fg-suite-test-module-prep'");
  const afternoon=module.includes('export const AFTERNOON_DB=');
  if(afternoon){

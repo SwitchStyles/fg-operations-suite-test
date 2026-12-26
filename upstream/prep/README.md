@@ -55,3 +55,7 @@ Promotes certified TEST commit 29d34791203c6b486dd5cf1eb647c46e5a080a16, with 1,
 ## v1.3.0 Production — Calendar Week View Revision 1
 
 Promotes owner-approved TEST source `fa02082843d483d6c1034162e513d7e56f115d24` (1,116 automated checks, 26/26 physical iPhone checks). Existing installs without a preference retain Rolling Week; new installs default to Calendar Week (Monday–Sunday). The preference is isolated to this production installation. Both Morning and Afternoon modes use the same date-range selection for weekly display, print/PDF and CSV. The holiday hotfix, existing storage and backup schemas, calculations and field-trial safeguards are retained. Production certification requires 574 Node checks and 183 browser checks on each of Chromium, Firefox and WebKit (1,123 total). See [physical verification](docs/calendar-week-r1-physical.md).
+
+## v1.3.1 Production — Backup Identity Hotfix Revision 1
+
+Owner-approved TEST source `db80eab1ab00ea62c1c16b74d91cf361c63e1fda` (1,160 automated checks before and after merge, 14/14 physical checks). Morning exports now use `prep-backup.json`; recovery and Afternoon field-trial/synthetic names remain compatible. Explicit production identity is independent of metadata. Storage and backup schemas are unchanged. Regression gate: 582 Node + 195 per engine × 3 = 1,167. See [physical verification](docs/backup-identity-r1-physical.md).
