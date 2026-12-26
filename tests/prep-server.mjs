@@ -5,14 +5,14 @@ import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 const suite=path.resolve('../..'),source=path.join(suite,'upstream/prep'),root=path.join(suite,'_site'),testRoot=path.resolve('_test_site'),prodRoot=path.resolve('_prod_site');
 const prefix='/fg-operations-suite-test/',testPrefix='/fg-prep-test/',prodPrefix='/fg-prep/';
-const stamps={'browser-test-1':'1','browser-test-2':'2','browser-test-3':'3','browser-test-r4':'4','browser-test-r7':'7','browser-test-icon':'8','production-update-2':'9'};
+const stamps={'browser-test-1':'1','browser-test-2':'2','browser-test-3':'3','browser-test-r4':'4','browser-test-r7':'7','browser-test-icon':'8','production-update-2':'9','calendar-update':'a'};
 let offline=false,current;
 function suiteBuild(name){if(name===current)return;const d=stamps[name];if(!d)throw Error('Unknown synthetic build '+name);execFileSync(process.execPath,['scripts/stamp.mjs'],{cwd:suite,env:{...process.env,GITHUB_SHA:d.repeat(40)}});current=name}
 function standalone(certified,target){const temp=fs.mkdtempSync(path.join(os.tmpdir(),'suite-prep-ref-'));try{
  fs.cpSync(source+'/public',temp+'/public',{recursive:true});
  if(certified){for(const f of ['app.mjs','index.html','storage.mjs','module.mjs','sw.js','manifest.webmanifest'])fs.copyFileSync(source+'/tests/reference/certified-test/'+f,temp+'/public/'+f);fs.cpSync(source+'/tests/fixtures',temp+'/public/fixtures',{recursive:true})}
  const stamp=source+(certified?'/tests/reference/certified-test/stamp.mjs':'/scripts/stamp.mjs');
- execFileSync(process.execPath,[stamp],{cwd:temp,env:{...process.env,BUILD_SHA:certified?'064eb6ca42c1460add6dbe2d0ffa369102e2fb5f':'6ec28b2aba0c4988dfe74c0c336ffae7ed36faf7'}});
+ execFileSync(process.execPath,[stamp],{cwd:temp,env:{...process.env,BUILD_SHA:certified?'064eb6ca42c1460add6dbe2d0ffa369102e2fb5f':'72128a8067557f5a9c5d8c8a85ee966051fb9235'}});
  fs.rmSync(target,{recursive:true,force:true});fs.cpSync(temp+'/_site',target,{recursive:true});
  }finally{fs.rmSync(temp,{recursive:true,force:true})}}
 suiteBuild('browser-test-1');standalone(true,testRoot);standalone(false,prodRoot);

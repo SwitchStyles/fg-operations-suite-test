@@ -77,3 +77,13 @@ body.report-open{overflow:hidden}
 
 /* Shared header standard, preserving Prep layout and theme persistence. */
 .brand img{width:44px;height:44px;flex:none;object-fit:contain;border-radius:12px}.brand h1{overflow-wrap:anywhere}.brand small{line-height:1.3}#network{font-size:11px;line-height:1.2;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 7px}#network[data-online="true"]{color:#17673e}#network[data-online="false"]{color:#875100}html[data-theme=dark] #network[data-online="true"]{color:#83dba5}html[data-theme=dark] #network[data-online="false"]{color:#ffcf66}@media(max-width:360px){.brand{gap:10px}}
+
+/* Holiday status within the existing seven-column mobile calendar. */
+.day-select .closed-label{display:inline-block;font-size:clamp(8px,2.1vw,11px);line-height:1.15;color:var(--red);white-space:nowrap}
+
+/* Weekly range preference is independent of build/prep selection. */
+.week-view-toggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.week-view-toggle button{min-width:0;padding:8px 4px;font-size:.9rem}
+.calendar-jump{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:.85rem;color:var(--muted)}
+.calendar-jump input{font-size:16px;min-width:0;max-width:100%;padding:4px 8px}
+#calendar-coverage{font-size:.8rem}

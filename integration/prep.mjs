@@ -25,7 +25,7 @@ export function transformPrep(dir,bar){
  const afternoon=module.includes('export const AFTERNOON_DB=');
  if(afternoon){
   module=replace(module,"'fg-standalone-production-module-prep-afternoon'","'fg-suite-test-module-prep-afternoon'");
-  for(const [key,count] of [['fg-prep-production-af-workspace',2],['fg-prep-production-mode',2]]){
+  for(const [key,count] of [['fg-prep-production-af-workspace',3],['fg-prep-production-mode',3],['fg-prep-production-week-view',1]]){
    assert.equal(app.split(key).length,count+1,'Prep preference namespace conflict');
    app=app.replaceAll(key,key.replace('production','suite-test'));
   }
@@ -51,7 +51,7 @@ export function transformPrep(dir,bar){
  app=replace(app,"network();render();tell('Saved locally');setupWorker()","network();render();tell('Saved locally');window.suiteStorage={get pending(){return store.pending||busy},async flush(){"+flush+"}};window.suiteModuleReady=true;$('suite-storage-status').textContent='Isolated Prep TEST storage ready';setupWorker()");
  app+=`\ndocument.addEventListener('click',async e=>{const a=e.target.closest('a[data-suite-nav]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();try{if(!window.suiteStorage)throw Error('Prep storage is unavailable');await window.suiteStorage.flush();location.assign(a.href)}catch(e){tell('Navigation blocked: '+e.message,true)}});\n`;
  assert.doesNotMatch(app,/serviceWorker\.register|registration\.waiting|postMessage\(\{type:'ACTIVATE'/);
- assert.doesNotMatch(app,/fg-prep-production-(?:mode|af-workspace)/);
+ assert.doesNotMatch(app,/fg-prep-production-(?:mode|af-workspace|week-view)/);
  if(afternoon)assert.doesNotMatch(module,/fg-standalone-production-module-prep-afternoon/);
  return {'index.html':html,'app.mjs':app,'storage.mjs':storage,...(afternoon?{'module.mjs':module}:{})};
 }

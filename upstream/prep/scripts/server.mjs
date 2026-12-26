@@ -11,6 +11,8 @@ function referenceBuild(sha,kind,target){
   // The R5 rollback uses the exact frozen calculator and UI, but the production
   // storage/worker namespace so the test genuinely downgrades the same data.
   const certified=kind==='certified',productionOld=kind==='production-old';
+  fs.copyFileSync('tests/reference/r6-import.mjs',path.join(temp,'public/import.mjs'));
+  fs.copyFileSync('tests/reference/r6-calculator.mjs',path.join(temp,'public/calculator.mjs'));
   for(const f of productionOld?['app.mjs','index.html','storage.mjs','module.mjs','sw.js','manifest.webmanifest','style.css']:certified?['app.mjs','index.html','storage.mjs','module.mjs','sw.js','manifest.webmanifest']:['app.mjs','calculator.mjs','index.html','style.css','module.mjs']){
    const ref=productionOld?'tests/reference/production-v1.0.0/'+f:certified?'tests/reference/certified-test/'+f:'tests/reference/revision5-'+f;
    fs.copyFileSync(ref,path.join(temp,'public',f));

@@ -47,3 +47,11 @@ The store manager explicitly authorized practical trial use before final consump
 - Final consumption mapping remains uncertified; collect time-of-day usage, actual on-hand and forecast deviations during the field trial for a subsequent reviewed change. Store transition and food holding procedures must be verified separately.
 
 Protected production regression target: 481 Node + 132 scenarios on each of Chromium, Firefox, and WebKit = 877 executions. Includes the actual frozen production v1.0.0 upgrade, morning data preservation, printed/PDF and CSV field-trial output, and reversible mode switching.
+
+## v1.2.2 Production — Holiday Import Hotfix Revision 1
+
+Promotes certified TEST commit 29d34791203c6b486dd5cf1eb647c46e5a080a16, with 1,932 successful automated executions and owner-confirmed 12/12 physical iPhone checks. Entire omitted dates bounded by complete source dates are CLOSED, not missing ingredient errors. Unknown edge coverage remains unavailable. Morning prep, weekly reports and exports, afternoon manager field trial and source review respect closure status. Unchanged calculation formulas, storage namespace, recovery, production download controls, legacy field-trial snapshots, and install identity are retained. Backups with holiday status need v1.2.2 or newer; export a private backup before upgrading. Production physical verification is separately required.
+
+## v1.3.0 Production — Calendar Week View Revision 1
+
+Promotes owner-approved TEST source `fa02082843d483d6c1034162e513d7e56f115d24` (1,116 automated checks, 26/26 physical iPhone checks). Existing installs without a preference retain Rolling Week; new installs default to Calendar Week (Monday–Sunday). The preference is isolated to this production installation. Both Morning and Afternoon modes use the same date-range selection for weekly display, print/PDF and CSV. The holiday hotfix, existing storage and backup schemas, calculations and field-trial safeguards are retained. Production certification requires 574 Node checks and 183 browser checks on each of Chromium, Firefox and WebKit (1,123 total). See [physical verification](docs/calendar-week-r1-physical.md).

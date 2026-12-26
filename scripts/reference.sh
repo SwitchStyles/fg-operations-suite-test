@@ -7,8 +7,8 @@ if [[ "$module" = prep ]]; then
   # CI runs each engine separately; candidate workflow with no engine still runs all three.
   if [[ -z "${2:-}" || "$2" = chromium ]]; then
     npm test | tee node.log
-    grep -Fx '# tests 481' node.log
-    grep -Fx '# pass 481' node.log
+    grep -Fx '# tests 574' node.log
+    grep -Fx '# pass 574' node.log
     grep -Fx '# fail 0' node.log
     grep -Fx '# skipped 0' node.log
   fi
