@@ -252,3 +252,7 @@ A new deterministic scenario with actual delayed worker registration verifies
 stable header height, manual scroll position, focus and stored carryover on
 all three browser engines. All previous assertions remain unchanged.
 Final target: 3,196 executions.
+
+## v1.0.5 TEST — Prep Calendar Week View Revision 1
+
+Prep v1.3.0 carries the v1.2.2 Holiday Import Hotfix directly in its pinned native production source. Inventory and Order pins, Hub artwork, storage and backup architecture remain unchanged. Calendar Week preference is scoped to the Hub TEST installation; mapped calendar tests exercise the same 30 browser scenarios per engine as standalone Prep. The reference and mapped holiday suites remain required. See [physical iPhone verification](docs/calendar-week-r1-physical.md).

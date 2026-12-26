@@ -119,7 +119,7 @@ const viewTests=[
  ['sales replacement leaves other sales unchanged',()=>{let r=parseSales(sales()),s=c.applySales(fresh(),r,dates);r.days[start]=999;let n=c.applySales(s,r,[start]);assert.equal(n.sales[start],999);assert.equal(n.sales[dates[1]],1100)}]
 ];viewTests.forEach(([n,f])=>t('view',n,f));
 const contractTests=[
- ['native descriptor identity',()=>same([descriptor.id,descriptor.version,descriptor.contract],['prep','1.2.1',1])],
+ ['native descriptor identity',()=>same([descriptor.id,descriptor.version,descriptor.contract],['prep','1.3.0',1])],
  ['native required capabilities',()=>same(descriptor.capabilities,['offline','backup','calculate'])],
  ['native schema versions',()=>same([descriptor.storageSchema,descriptor.backupSchema],[1,1])],
  ['standalone namespace separate',()=>{assert.equal(DB_NAME,'fg-standalone-production-module-prep');assert.notEqual(DB_NAME,'fg-standalone-test-module-prep');assert.notEqual(DB_NAME,'fg-suite-test-module-prep')}],
@@ -198,13 +198,14 @@ t('revision 7','exactly one immutable display label per canonical item',()=>{
  same(Object.keys(PREP_LABELS),c.ITEMS.map(i=>i.id));
  assert.ok(Object.isFrozen(PREP_LABELS)&&Object.values(PREP_LABELS).every(Object.isFrozen));
 });
-t('revision 7','pinned R6 calculation, storage transaction logic, backup and import unchanged except production namespace',()=>{
+t('revision 7','pinned R6 references, current holiday sources and unchanged storage transaction logic and backup',()=>{
  for(const [name,hash] of Object.entries({
   calculator:'331cb6c985bd6d7391ed1d0956ac7b54fac15bc2a5427e68aade8014411d9d85',
   storage:'9475544ebd750ad6a1fa969fbe3151019c210e700ef3429d0963c85a7e742054',
   backup:'59980cf0a2061427f4a41e90d68160203906921e7d5a95b0ab5b0075137bc045',
   import:'3bed8eaffc1aaad3d2ad2709f2abb312d043260998891fe33778eb5d60744e44'
- })){const content=readFileSync('public/'+name+'.mjs','utf8');const pinned=name==='storage'?content.replace('fg-standalone-production-module-prep','fg-standalone-test-module-prep'):content;assert.equal(createHash('sha256').update(pinned).digest('hex'),hash,name)}
+ })){const content=readFileSync(['calculator','import'].includes(name)?'tests/reference/r6-'+name+'.mjs':'public/'+name+'.mjs','utf8');const pinned=name==='storage'?content.replace('fg-standalone-production-module-prep','fg-standalone-test-module-prep'):content;assert.equal(createHash('sha256').update(pinned).digest('hex'),hash,name)}
+ for(const [name,hash] of Object.entries({calculator:'b749d998217395892ff8ff5011a61b59682e4a81ddc18ef38d06bf3d9a336950',import:'8d08ddaf919bdfa5c8376c89c13fa0f4a0b066a08f45414df34626a68e3325b0'}))assert.equal(createHash('sha256').update(readFileSync('public/'+name+'.mjs')).digest('hex'),hash,name);
 });
 t('revision 7','head, case and bag values retain R5 calculations, CSV units and backup state',()=>{
  let s=fresh();s=c.changeCarry(s,start,'lettuce',2);s=c.changeCarry(s,start,'beef',1.25);s=c.setDone(s,start,'cheese',true);
@@ -258,12 +259,12 @@ t('branding','all four artwork files are covered by the stamped manifest and off
 
 // Six production promotion checks in addition to the 176 inherited Node checks.
 import certifiedDescriptor from './reference/certified-test/module.mjs';
-const certifiedSHA='bc2668d6b4807b80e0a285c13899c44cf9e29a50';
+const certifiedSHA='fa02082843d483d6c1034162e513d7e56f115d24';
 t('production','release stamp pins the certified source and exact production version',()=>{
  const version=JSON.parse(readFileSync('_site/version.json','utf8'));
- same(version,{version:'1.2.1',environment:'PRODUCTION',sha:'unit-test-stamp',sourceCommit:certifiedSHA});
+ same(version,{version:'1.3.0',environment:'PRODUCTION',sha:'unit-test-stamp',sourceCommit:certifiedSHA});
  assert.match(readFileSync('public/index.html','utf8'),/<title>Prep Calculator<\/title>/);
- assert.match(readFileSync('public/index.html','utf8'),/<small>v1\.2\.1<\/small>/);
+ assert.match(readFileSync('public/index.html','utf8'),/<small>v1\.3\.0<\/small>/);
 });
 t('production','production namespace and cookie-free storage journal are separated from TEST and Suite',()=>{
  assert.equal(DB_NAME,'fg-standalone-production-module-prep');
@@ -288,10 +289,10 @@ t('production','deploy allowlist, least-privilege PR certification and exact-cou
  assert.match(deploy,/github\.repository == 'SwitchStyles\/fg-prep' && github\.ref == 'refs\/heads\/main'/);
  assert.match(deploy,/needs: \[regression\]/);assert.match(deploy,/node scripts\/verify-live\.mjs/);
  assert.match(certify,/pull_request:\s*\n\s*branches: \[main\]/);
- assert.match(certify,/name: Prep production certification/);assert.match(certify,/Require all 928 checks/);
+ assert.match(certify,/name: Prep production certification/);assert.match(certify,/Require all 1123 checks/);
  assert.doesNotMatch(certify,/pages: write|id-token: write|deploy-pages/);
- assert.match(reg,/# tests 481/);assert.match(reg,/# pass 481/);
- assert.match(readFileSync('scripts/check-browser-count.mjs','utf8'),/stats\.expected!==149/);
+ assert.match(reg,/# tests 574/);assert.match(reg,/# pass 574/);
+ assert.match(readFileSync('scripts/check-browser-count.mjs','utf8'),/stats\.expected!==183/);
 });
 t('production','certified TEST schema migrates synthetic data with complete history, overlap and preferences',()=>{
  let s=extend(replace(complete(),[dates[1]]));
@@ -362,7 +363,7 @@ const reportChecks=[
  ['PDF byte-correct xref and stream length',()=>{for(let r of [dReport(),wReport()]){let p=pdfString(r),at=+p.match(/startxref\n(\d+)/)[1];assert.equal(p.slice(at,at+4),'xref');let entries=p.slice(at).split('\n').slice(3,9);entries.forEach((v,i)=>assert.ok(p.slice(+v.slice(0,10)).startsWith((i+1)+' 0 obj')));let m=p.match(/\/Length (\d+) >>\nstream\n([\s\S]+?)endstream/);assert.equal(m[2].length,+m[1])}}],
  ['PDF WinAnsi accented product and em dash',()=>{assert.ok(pdfString(dReport()).includes('Jalape\\361os'));assert.ok(pdfString(weeklyReport(fresh(),dates[4])).includes('\\227'))}],
  ['theme independent preview and PDF',()=>{let light=c.setTheme(fresh(),'light'),dark=c.setTheme(fresh(),'dark');same(reportPDF(dailyReport(light,start)),reportPDF(dailyReport(dark,start)));same(reportSVG(weeklyReport(light,start)),reportSVG(weeklyReport(dark,start)))}],
- ['report module stamped for offline delivery; unchanged schemas',()=>{execFileSync(process.execPath,['scripts/stamp.mjs'],{env:{...process.env,BUILD_SHA:'report-test'}});let m=JSON.parse(readFileSync('_site/asset-manifest.json'));assert.ok(m.assets.some(a=>a.path==='module.mjs'&&a.sha256===createHash('sha256').update(readFileSync('public/module.mjs')).digest('hex')));same(JSON.parse(readFileSync('_site/version.json')),{version:'1.2.1',environment:'PRODUCTION',sha:'report-test',sourceCommit:certifiedSHA});same([descriptor.contract,descriptor.storageSchema,descriptor.backupSchema],[1,1,1])}]
+ ['report module stamped for offline delivery; unchanged schemas',()=>{execFileSync(process.execPath,['scripts/stamp.mjs'],{env:{...process.env,BUILD_SHA:'report-test'}});let m=JSON.parse(readFileSync('_site/asset-manifest.json'));assert.ok(m.assets.some(a=>a.path==='module.mjs'&&a.sha256===createHash('sha256').update(readFileSync('public/module.mjs')).digest('hex')));same(JSON.parse(readFileSync('_site/version.json')),{version:'1.3.0',environment:'PRODUCTION',sha:'report-test',sourceCommit:certifiedSHA});same([descriptor.contract,descriptor.storageSchema,descriptor.backupSchema],[1,1,1])}]
 ];
 reportChecks.forEach(([name,check])=>t('print/PDF',name,check));
 
