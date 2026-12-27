@@ -70,7 +70,7 @@ test('all calculator and Hub artworks decode after an offline reload from the in
   await expect.poll(()=>hub.evaluate(e=>[e.complete,e.naturalWidth,e.naturalHeight])).toEqual([true,192,192]);
   const navIcon=p.locator('.suite-nav a[aria-current=page] img');
   await expect(navIcon).toHaveAttribute('src','./icon-192.png');
-  for(const [src,size] of [['icon-180.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]]){
+  for(const [src,size] of [['icon-180.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512],['hub-test-favicon-r1.png',192],['hub-test-touch-r1.png',180],['apple-touch-icon.png',180]]){
    const decoded=await p.evaluate(async src=>{const r=await fetch(src,{cache:'no-store'});if(!r.ok)throw Error(src);const blob=await r.blob();const url=URL.createObjectURL(blob);try{const img=new Image();img.src=url;await img.decode();return [blob.type,img.naturalWidth,img.naturalHeight]}finally{URL.revokeObjectURL(url)}},src);
    expect(decoded).toEqual(['image/png',size,size]);
   }

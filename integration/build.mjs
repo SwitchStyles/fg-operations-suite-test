@@ -38,7 +38,8 @@ export function transform(module,html){
   assert.ok(!/navigator\.serviceWorker|\blocalStorage\b/.test(code),'Forbidden legacy storage/SW');
   code+="\nwindow.suiteModuleReady=true;";
   new vm.Script(code);
-  markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"').replace(/href="(?:\.\/)?icon-\d+\.png"/g,'href="../icon-192.png"');
+  markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"');
+  markup=markup.replace(/<link rel="apple-touch-icon"[^>]*>/,'<link rel="apple-touch-icon" sizes="180x180" href="../hub-test-touch-r1.png">').replace(/<link rel="icon"[^>]*>/,'<link rel="icon" type="image/png" sizes="192x192" href="../'+module+'-hub-test-favicon-r1.png">');
   markup=standardizeLegacyHeader(markup,module);
   markup=markup.replace('</style>','</style><link rel="stylesheet" href="../shared/suite.css">');
   const bar=moduleBar(module);
@@ -107,6 +108,8 @@ export function generate(){
     fs.writeFileSync(dest+'index.html',renderTemplate(m));
     for(const f of m.assets.filter(f=>f!=='index.html'))fs.copyFileSync(m.source.directory+'/'+f,dest+f);
   }
+  // Browser favicons are separate from the single installed Hub identity. Copy the exact pinned module artwork.
+  for(const m of applications.filter(m=>m.visibility==='public'))fs.copyFileSync('public/'+m.icon,'public/'+m.id+'-hub-test-favicon-r1.png');
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
   fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'backup-identity-r1'},null,2));
