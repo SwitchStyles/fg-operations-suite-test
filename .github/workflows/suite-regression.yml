@@ -21,9 +21,9 @@ jobs:
       - if: matrix.browser == 'chromium'
         run: |
           set -o pipefail
-          node --test --test-reporter=tap tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs tests/navigation-layout.test.mjs | tee suite-node.log
-          grep -Fx '# tests 200' suite-node.log
-          grep -Fx '# pass 200' suite-node.log
+          node --test --test-reporter=tap tests/feasibility.test.mjs tests/architecture.test.mjs tests/prep-integration.test.mjs tests/dashboard-icons.test.mjs tests/navigation-layout.test.mjs tests/upstream-detection.test.mjs | tee suite-node.log
+          grep -Fx '# tests 249' suite-node.log
+          grep -Fx '# pass 249' suite-node.log
           grep -Fx '# fail 0' suite-node.log
           grep -Fx '# skipped 0' suite-node.log
       - run: npx playwright install --with-deps ${{ matrix.browser || 'chromium firefox webkit' }}

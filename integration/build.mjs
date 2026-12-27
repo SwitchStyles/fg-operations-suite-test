@@ -1,3 +1,4 @@
+import {normalizeModuleLinks} from './icon-links.mjs';
 import {transformPrep,descriptor as prepDescriptor} from './prep.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,8 +39,7 @@ export function transform(module,html){
   assert.ok(!/navigator\.serviceWorker|\blocalStorage\b/.test(code),'Forbidden legacy storage/SW');
   code+="\nwindow.suiteModuleReady=true;";
   new vm.Script(code);
-  markup=markup.replace(/href="(?:\.\/)?manifest\.json"/,'href="../manifest.json"');
-  markup=markup.replace(/<link rel="apple-touch-icon"[^>]*>/,'<link rel="apple-touch-icon" sizes="180x180" href="../hub-test-touch-r1.png">').replace(/<link rel="icon"[^>]*>/,'<link rel="icon" type="image/png" sizes="192x192" href="../'+module+'-hub-test-favicon-r1.png">');
+  markup=normalizeModuleLinks(markup,module);
   markup=standardizeLegacyHeader(markup,module);
   markup=markup.replace('</style>','</style><link rel="stylesheet" href="../shared/suite.css">');
   const bar=moduleBar(module);
