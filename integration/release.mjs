@@ -1,3 +1,5 @@
+import {productionIconFiles} from './icon-links.mjs';
+import {assets as prepAssets} from './prep.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -31,6 +33,25 @@ export function compatibility(module,previous,next){
 export function candidateBranch(module,commit){assert.ok(modules.includes(module));assert.match(commit,/^[a-f0-9]{40}$/);return 'integration/'+module+'-'+commit}
 export function plan(lock,candidates){return modules.filter(n=>candidates[n]&&eligible(n,lock.modules[n],candidates[n])).map(n=>({module:n,branch:candidateBranch(n,candidates[n].commit),...candidates[n]}))}
 export function validateFile(bytes,hash){assert.equal(sha(bytes),hash,'Checksum mismatch')}
+// Standalone live assets and embedded Hub assets have different allowlists.
+// Accept exactly the pre-hotfix or certified R1 production profile, never an
+// arbitrary addition or a partial profile. Hash every listed response.
+export async function verifyPrepLiveAssets(manifest,read){
+  const legacy=[...prepAssets,'manifest.webmanifest','sw.js','version.json'].sort();
+  const hotfix=[...legacy,...productionIconFiles('prep')].sort();
+  assert.ok(Array.isArray(manifest.assets),'Prep live asset manifest invalid');
+  const paths=manifest.assets.map(a=>a.path).sort();
+  const same=(a,b)=>a.length===b.length&&a.every((p,i)=>p===b[i]);
+  const isHotfix=same(paths,hotfix);
+  assert.ok(same(paths,legacy)||isHotfix,'Prep live asset allowlist conflict');
+  for(const a of manifest.assets)assert.match(a.sha256,/^[a-f0-9]{64}$/,'Invalid Prep asset digest: '+a.path);
+  const hashes=new Map(manifest.assets.map(a=>[a.path,a.sha256]));
+  if(isHotfix){
+    for(const [alias,original] of [['apple-touch-icon.png','icon-180.png'],['prep-production-touch-r1.png','icon-180.png'],['prep-production-favicon-r1.png','icon-192.png']])assert.equal(hashes.get(alias),hashes.get(original),'Prep icon artwork mismatch: '+alias);
+  }
+  for(const a of manifest.assets)validateFile(await read(a.path),a.sha256);
+  return isHotfix?'icon-isolation-r1':'legacy';
+}
 export function productionAllowed(){return false}
 export function candidateAllowed(repository,ref){return repository==='SwitchStyles/fg-operations-suite-test'&&ref==='refs/heads/main'}
 const api=async path=>{const r=await fetch('https://api.github.com'+path,{headers:{Accept:'application/vnd.github+json',...(process.env.GITHUB_TOKEN?{Authorization:'Bearer '+process.env.GITHUB_TOKEN}:{})}});if(!r.ok)throw Error('GitHub HTTP '+r.status+' '+path);return r.json()};
@@ -49,9 +70,7 @@ export async function discover(module){
     const read=async p=>{const r=await fetch(root+p+'?build='+commit,{cache:'no-store'});assert.ok(r.ok,'Prep live asset unavailable: '+p);return Buffer.from(await r.arrayBuffer())};
     const v=JSON.parse(await read('version.json')),m=JSON.parse(await read('asset-manifest.json'));
     assert.equal(v.sha,commit);assert.equal(v.environment,'PRODUCTION');assert.match(v.sourceCommit,/^[a-f0-9]{40}$/);assert.equal(m.sha,commit);
-    const expected=[...(await import('./prep.mjs')).assets,'manifest.webmanifest','sw.js','version.json'].sort();
-    assert.deepEqual(m.assets.map(a=>a.path).sort(),expected,'Prep live asset allowlist conflict');
-    for(const a of m.assets){assert.match(a.sha256,/^[a-f0-9]{64}$/);validateFile(await read(a.path),a.sha256)}
+    await verifyPrepLiveAssets(m,read);
     assert.ok((await read('sw.js')).includes(commit),'Prep live SW mismatch');
     return {repository,commit,version:v.version,liveCommit:v.sha,regression:'success',pages:'success'};
   }

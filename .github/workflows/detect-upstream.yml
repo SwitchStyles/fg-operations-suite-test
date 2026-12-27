@@ -3,6 +3,16 @@ on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+  # Run the same report-only workflow once when detector/adapter changes merge.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/detect-upstream.yml'
+      - 'integration/release.mjs'
+      - 'integration/icon-links.mjs'
+      - 'integration/prep.mjs'
+      - 'integration/build.mjs'
+      - 'scripts/detect.mjs'
 permissions:
   contents: read
 concurrency:
