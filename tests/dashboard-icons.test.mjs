@@ -65,8 +65,20 @@ test('approved Hub artwork is pinned at install sizes, referenced by the manifes
  }
  for(const f of ['public/index.html','templates/dashboard.html']){
   const html=read(f).toString();
-  assert.ok(html.includes('<link rel="apple-touch-icon" href="./icon-180.png">'));
-  assert.ok(html.includes('<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">'));
+  assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="./hub-test-touch-r1.png">'));
+  assert.ok(html.includes('<link rel="icon" type="image/png" sizes="192x192" href="./hub-test-favicon-r1.png">'));
   assert.ok(html.includes('<header><img src="icon-192.png" alt="">'));
  }
+});
+
+test('Icon isolation R1: root and embedded browser icon bytes, Hub PWA identity, and offline asset integrity',()=>{
+ const root=read('public/index.html').toString();
+ assert.ok(root.includes('<link rel="icon" type="image/x-icon" href="./favicon.ico"><link rel="icon" type="image/png" sizes="192x192" href="./hub-test-favicon-r1.png">'));assert.ok(root.includes('<link rel="apple-touch-icon" sizes="180x180" href="./hub-test-touch-r1.png">'));
+ assert.deepEqual(read('public/hub-test-favicon-r1.png'),read('public/icon-192.png'));
+ assert.deepEqual(read('public/hub-test-touch-r1.png'),read('public/icon-180.png'));
+ assert.deepEqual(read('public/apple-touch-icon.png'),read('public/icon-180.png'));
+ const ico=read('public/favicon.ico');assert.equal(ico.readUInt16LE(2),1);assert.ok(ico.readUInt16LE(4)>=2);
+ const seen=new Set([digest(read('public/hub-test-favicon-r1.png'))]);
+ for(const id of ['inventory','order','prep']){const html=read('public/'+id+'/index.html').toString(),file=id+'-hub-test-favicon-r1.png';assert.ok(html.includes('href="../'+file+'"'));assert.ok(html.includes('href="../hub-test-touch-r1.png"'));assert.ok(html.includes('href="../manifest.json"'));assert.deepEqual(read('public/'+file),read('public/'+id+'/icon-192.png'));const hash=digest(read('public/'+file));assert.ok(!seen.has(hash));seen.add(hash)}
+ for(const f of ["hub-test-favicon-r1.png","hub-test-touch-r1.png","apple-touch-icon.png","favicon.ico","inventory-hub-test-favicon-r1.png","order-hub-test-favicon-r1.png","prep-hub-test-favicon-r1.png"])assert.ok(offlineAssets().includes(f));
 });

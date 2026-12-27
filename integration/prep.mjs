@@ -12,7 +12,8 @@ export function transformPrep(dir,bar){
  const read=f=>fs.readFileSync(dir+'/public/'+f,'utf8');
  let html=read('index.html'),app=read('app.mjs'),storage=read('storage.mjs'),module=read('module.mjs');
  html=replace(html,'href="./manifest.webmanifest"','href="../manifest.json"');
- html=replace(html,'href="./icon-180.png"','href="../icon-180.png"');
+ html=replace(html,'href="./icon-180.png"','href="../hub-test-touch-r1.png"');
+ html=replace(html,'<link rel="icon" href="./icon-192.png">','<link rel="icon" type="image/png" sizes="192x192" href="../prep-hub-test-favicon-r1.png">');
  html=replace(html,'<title>Prep Calculator</title>','<link rel="stylesheet" href="../shared/suite.css"><title>Prep Calculator | Operations Hub TEST</title>');
  html=replace(html,'<body>','<body class="prep-module">');
  if(html.includes('id="report-panel"'))html=replace(html,'</head>','<style>@media print{.suite-bar{display:none!important}}</style></head>');
