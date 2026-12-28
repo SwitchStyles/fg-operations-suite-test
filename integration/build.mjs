@@ -35,6 +35,8 @@ export function transform(module,html){
     code=replaceOnce(code,'function saveRecord(status){','async function saveRecord(status){');
     code=replaceOnce(code,'function deleteRecord(i){','async function deleteRecord(i){');
     code=code.replaceAll('if(commitData(','if(await commitData(').replace('if(added&&!commitData(','if(added&&!await commitData(').replace('&&commitData(v))','&&await commitData(v,true))');
+    // The Hub durable write can complete after the user has opened History.
+    code=replaceOnce(code,"resetFilters();status.textContent='Saved to Order History.'","resetFilters();status.textContent='Saved to Order History.';if(tab==='Order History')render()");
   }
   assert.ok(!/navigator\.serviceWorker|\blocalStorage\b/.test(code),'Forbidden legacy storage/SW');
   code+="\nwindow.suiteModuleReady=true;";

@@ -379,7 +379,7 @@ async function saveRecord(status){
   const all=records(), key=identity(r);
   if(all.some(x=>identity(x)===key)){status.textContent='This order is already saved.';return}
   if(all.some(x=>x.order===r.order)&&!confirm('Save a revision for '+r.order+'? The original will be kept.'))return;
-  if(await commitData({...state,history:[...all,r]})){resetFilters();status.textContent='Saved to Order History.'}
+  if(await commitData({...state,history:[...all,r]})){resetFilters();status.textContent='Saved to Order History.';if(tab==='Order History')render()}
 }
 async function deleteRecord(i){
   if(!confirm('Delete this saved order for '+records()[i].order+'? This cannot be undone.'))return;
