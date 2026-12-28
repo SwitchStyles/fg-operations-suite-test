@@ -18,7 +18,7 @@ export function eligible(module,current,candidate){
   return candidate.commit!==current.commit;
 }
 export function compatibility(module,previous,next){
-  const fields=module==='inventory'?['function migrate','function validate','function upgradeFryCalibration','const key=','const qkey=']:['function validateInputs','async function restore','function validateRecord','let state=','const packSizes='];
+  const fields=module==='inventory'?['function migrate','function validate','function upgradeFryCalibration','function fullBackupPayload','function decodeFullBackup','const key=','const qkey=']:['function validateInputs','async function restore','function validateRecord','let state=','const packSizes='];
   for(const field of fields){
     const get=s=>s.slice(s.indexOf(field),s.indexOf('\n',s.indexOf(field))===-1?s.length:s.indexOf('\n',s.indexOf(field)));
     assert.ok(previous.includes(field)&&next.includes(field),'Missing schema marker '+field);

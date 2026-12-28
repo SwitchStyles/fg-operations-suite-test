@@ -20,8 +20,13 @@ if [[ "$module" = prep ]]; then
   exit 0
 fi
 python3 -m unittest discover -s tests -p test_http_server.py -v
-node --test --test-reporter=tap tests/unit.test.mjs | tee node.log
-expected=76; [[ "$module" != order ]] || expected=48
+if [[ "$module" = inventory ]]; then
+  node --test --test-reporter=tap tests/unit.test.mjs tests/icon-isolation.test.mjs | tee node.log
+  expected=124
+else
+  node --test --test-reporter=tap tests/unit.test.mjs | tee node.log
+  expected=48
+fi
 grep -Fx "# tests $expected" node.log
 grep -Fx "# pass $expected" node.log
 grep -Fx "# fail 0" node.log
@@ -29,5 +34,5 @@ grep -Fx "# skipped 0" node.log
 node tests/verify-dependency-integrity.mjs
 npm ci --no-audit --no-fund
 npm run test:browser
-expected_browser=142; [[ "$module" != order ]] || expected_browser=220
+expected_browser=156; [[ "$module" != order ]] || expected_browser=220
 node ../../scripts/check-count.mjs browser-results.json "$expected_browser"
