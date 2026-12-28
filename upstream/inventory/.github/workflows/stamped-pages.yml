@@ -23,7 +23,7 @@ jobs:
       - name: Stamp static assets
         run: |
           mkdir -p _site
-          cp index.html sw.js manifest.json icon-192.png icon-512.png _site/
+          cp index.html sw.js manifest.json icon-192.png icon-512.png inventory-production-favicon-r1.png inventory-production-touch-r1.png apple-touch-icon.png favicon.ico _site/
           python3 - <<'PY'
           import os, pathlib, datetime, re
           sha=os.environ['GITHUB_SHA']
@@ -48,9 +48,9 @@ jobs:
                curl -fsS "https://switchstyles.github.io/five-guys-inventory/sw.js?build=$GITHUB_SHA" -o /tmp/sw.js &&
                grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/root.html &&
                grep -Fq "data-build=\"$GITHUB_SHA\"" /tmp/index.html &&
-               grep -Fq "fg-inventory-cache-v2.0.1-$GITHUB_SHA" /tmp/sw.js &&
-               grep -Fq "Version 2.0.1" /tmp/index.html; then
-              echo "Verified root, index.html and service worker for $GITHUB_SHA (v2.0.1)"
+               grep -Fq "fg-inventory-cache-v2.1.0-$GITHUB_SHA" /tmp/sw.js &&
+               grep -Fq "Version 2.1.0" /tmp/index.html; then
+              echo "Verified root, index.html and service worker for $GITHUB_SHA (v2.1.0)"
               grep -oE 'data-built="[^"]+"' /tmp/index.html
               exit 0
             fi

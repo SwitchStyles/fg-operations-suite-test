@@ -27,7 +27,7 @@ export function transform(module,html){
   code=code.replaceAll('localStorage','suiteStorage');
   if(descriptor.adapter==='inventory'){
     code=replaceOnce(code,"state=s;render();notice('Backup restored.')","await suiteStorage.durable(key,JSON.stringify(s),true);state=s;render();notice('Backup restored.')");
-    code=replaceOnce(code,"let s=JSON.parse(await e.target.files[0].text());if(!validate(migrate(s)))","let s=JSON.parse(await e.target.files[0].text());if(!validate(migrate(s)))");
+    code=replaceOnce(code,"let s=decodeFullBackup(JSON.parse(await e.target.files[0].text()));if(!validate(s))","let s=decodeFullBackup(JSON.parse(await e.target.files[0].text()));if(!validate(s))");
     code=replaceOnce(code,"if(confirm('Replace current inventory, calibration and history with this backup?'))","if(confirm('Replace current inventory, calibration and history with this backup?'))");
   }else if(descriptor.adapter==='order'){
     code=replaceOnce(code,'function commitData(next){','async function commitData(next,migration=false){');
@@ -112,7 +112,7 @@ export function generate(){
   for(const m of applications.filter(m=>m.visibility==='public'))fs.copyFileSync('public/'+m.icon,'public/'+m.id+'-hub-test-favicon-r1.png');
   fs.writeFileSync('public/application-registry.json',JSON.stringify(registry,null,2));
   for(const m of applications){assert.ok(fs.existsSync('public/'+m.icon));for(const f of m.assets)assert.ok(fs.statSync('public/'+m.route+f).isFile());}
-  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'backup-identity-r1'},null,2));
+  fs.writeFileSync('public/version.json',JSON.stringify({...lock,commit:'__BUILD_SHA__',built:'__BUILD_TIME__',phase:'expandable-architecture',revision:'multi-container-r1'},null,2));
   fs.writeFileSync('public/sw.js',fs.readFileSync('templates/sw.js','utf8').replace('__OFFLINE_ASSETS__',JSON.stringify(offlineAssets())));
 }
 export function renderTemplate(m,{standalone=false}={}){

@@ -10,7 +10,7 @@ function inv(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});co
 function ord(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});const s=transform('order',src('order')).code;vm.runInContext(s.slice(0,s.indexOf('const buildCommit=')),c);return vm.runInContext('validateInputs(v);v.history.forEach(validateRecord);true',c)}
 const approvedPin=(n,initial)=>process.env.APPROVED_MODULE===n?process.env.APPROVED_COMMIT:initial;
 const candidate=(n,over={})=>({repository:repositories[n],commit:'a'.repeat(40),version:'2.1.0',regression:'success',pages:'success',liveCommit:'a'.repeat(40),...over});
-test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,approvedPin('inventory','9eda087072348dae97cc00c0d18956faf7ea7ab7'));verifySource('inventory')});
+test('pinned Inventory source identity',()=>{assert.equal(lock.modules.inventory.commit,approvedPin('inventory','3e7f08630fec633edaa2956d1dc941ffadcf7580'));verifySource('inventory')});
 test('pinned Order source identity',()=>{assert.equal(lock.modules.order.commit,approvedPin('order','c6dd9b06c374113debd1084ca8738f0c81c10548'));verifySource('order')});
 test('manifest scope and path',()=>{let m=json('public/manifest.json');assert.equal(m.scope,'./');assert.equal(m.start_url,'./');assert.equal(m.id,'./');assert.equal(scope,'/fg-operations-suite-test/')});
 test('namespace isolation',()=>{assert.match(read('shared/storage.js'),/fg-suite-test-v1/);assert.doesNotMatch(read('shared/storage.js'),/localStorage|fg-suite-prod/);assert.match(read('public/sw.js'),/fg-suite-test-v1-/)});
@@ -52,3 +52,17 @@ test('concurrent revisions distinct deterministic branches',()=>{assert.notEqual
 test('failed candidate leaves previous source unchanged',()=>{let original=src('order');assert.throws(()=>compatibility('order',original,original.replace('function validateInputs','function invalid')));assert.equal(src('order'),original)});
 test('least privilege reporting workflow',()=>{let s=read('.github/workflows/detect-upstream.yml');assert.match(s,/contents: read/);assert.doesNotMatch(s,/contents: write|pages: write/)});
 test('production authorization is fail closed',()=>{assert.equal(productionAllowed(),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite','refs/heads/main'),false);assert.equal(candidateAllowed('SwitchStyles/fg-operations-suite-test','refs/heads/main'),true)});
+
+function evaluateInventoryBackup(v){const c=vm.createContext({suiteStorage:{getItem:()=>null},v});const s=transform('inventory',src('inventory')).code;vm.runInContext(s.slice(s.indexOf('const data='),s.indexOf('function refreshProgress')),c);return vm.runInContext('validate(decodeFullBackup(v))',c)}
+test('Inventory adapter accepts existing v1 backup and versioned v2 container backup',()=>{
+ const a=fixture('inventory');assert.equal(evaluateInventoryBackup(a),true);
+ a.entries[0].containers=[{grossOz:23.9,tareOz:9,boxType:null}];a.entries[0].weight='';
+ assert.equal(evaluateInventoryBackup({...a,version:2,format:'fg-inventory-multi-container'}),true);
+});
+test('Inventory adapter rejects forged format and malformed stored containers',()=>{
+ const a=fixture('inventory');assert.throws(()=>evaluateInventoryBackup({...a,version:2,format:'other'}));
+ a.entries[0].containers=[{grossOz:1,tareOz:9,boxType:null}];assert.equal(evaluateInventoryBackup({...a,version:2,format:'fg-inventory-multi-container'}),false);
+});
+test('Inventory backup-format changes still require explicit compatibility review',()=>{
+ const s=src('inventory');assert.throws(()=>compatibility('inventory',s,s.replace("format:'fg-inventory-multi-container'","format:'unsupported'")),/compatibility review required/);
+});
