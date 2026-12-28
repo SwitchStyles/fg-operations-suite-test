@@ -49,3 +49,16 @@ test('multi-container count survives controlled suite update and offline reopen'
  await waitUpdate(p,request);p.on('dialog',d=>d.accept());await Promise.all([p.waitForNavigation(),p.locator('#suite-update').click()]);await p.waitForFunction(()=>window.suiteModuleReady);await expect(p.locator('#result')).toHaveText('452 EA');expect(await stored(p,'inventory')).toEqual(before);
  await request.post(control+'offline');try{await p.reload();await p.waitForFunction(()=>window.suiteModuleReady);await expect(p.locator('#result')).toHaveText('452 EA');await p.locator('#addContainer').click();await expect(p.locator('#result')).toHaveText('452 EA');await flush(p)}finally{await request.post(control+'online')}
 });
+
+test('Order history refreshes after a delayed durable save while already open',async({page:p})=>{
+ await open(p,'order');
+ await p.evaluate(async()=>{state.order='2026-12-15';state.counts=Object.fromEntries(state.products.map(([n])=>[n,{0:'0'}]));state.final={'Hamburger Buns':'1','Hot Dog Buns':'1'};for(const d of range(state.order,schedule().e))state.forecasts[d]={sales:'10000'};save();await suiteStorage.flush();go('Summary');const durable=suiteStorage.durable.bind(suiteStorage);suiteStorage.durable=async(...args)=>{await new Promise(resolve=>{window.releaseOrderSave=resolve});return durable(...args)}});
+ await p.getByRole('button',{name:'Save completed order',exact:true}).click();
+ await p.waitForFunction(()=>typeof window.releaseOrderSave==='function');
+ await p.getByRole('button',{name:'Order History',exact:true}).click();
+ await expect(p.getByText('Save a completed order from Summary to see it here.')).toBeVisible();
+ await p.evaluate(()=>window.releaseOrderSave());
+ await expect(p.getByRole('button',{name:'View order',exact:true})).toBeVisible();
+ await p.getByRole('button',{name:'View order',exact:true}).click();await expect(p.locator('.recordDetail')).toBeVisible();
+ expect((await stored(p,'order')).history).toHaveLength(1);
+});
